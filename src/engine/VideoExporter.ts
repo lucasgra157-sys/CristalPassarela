@@ -95,7 +95,7 @@ export class VideoExporter {
     const maxSec =
       options.mode === 'fixed_clip'
         ? options.clipDurationSec
-        : Math.max(options.clipDurationSec, 180);
+        : Math.max(options.clipDurationSec, 1800);
     const maxFrames = Math.round(maxSec * fps);
 
     onProgress({
@@ -201,14 +201,18 @@ export class VideoExporter {
       let endingFrames = 0;
       const endingTotalFrames = Math.round(5.5 * fps);
       let frameIdx = 0;
+      let hasWinner = false;
 
-      while (frameIdx < maxFrames) {
+      while (
+        frameIdx < maxFrames ||
+        (options.mode === 'full_match' && hasWinner)
+      ) {
         if (this.cancelled) {
           onProgress({
             phase: 'cancelled',
             currentFrame: frameIdx,
             estimatedTotalFrames: maxFrames,
-            percent: Math.round((frameIdx / maxFrames) * 100),
+            percent: Math.round((frameIdx / Math.max(1, maxFrames)) * 100),
             elapsedRenderSec: (performance.now() - startWall) / 1000,
             statusLabel: 'Exportação cancelada pelo usuário.',
           });
@@ -222,6 +226,7 @@ export class VideoExporter {
         sceneMgr.render();
 
         const snap = compMgr.getSnapshot();
+        if (snap.winner) hasWinner = true;
         let frameSource: HTMLCanvasElement = sceneMgr.renderer.domElement;
 
         if (snap.overlayPhase !== 'none' && compCtx) {
@@ -283,20 +288,39 @@ export class VideoExporter {
           }
         }
 
-        if (frameIdx % 4 === 0 || frameIdx === maxFrames) {
-          const denom =
-            options.mode === 'full_match' && endingFrames > 0
-              ? frameIdx + Math.max(0, endingTotalFrames - endingFrames)
-              : options.mode === 'full_match' && postVictoryFrames > 0
-              ? frameIdx + (victoryTailFrames - postVictoryFrames)
-              : maxFrames;
+        if (frameIdx % 4 === 0 || (options.mode === 'fixed_clip' && frameIdx === maxFrames)) {
+          let percent: number;
+          let statusLabel: string;
+          const videoSec = Math.floor(frameIdx / fps);
+
+          if (options.mode === 'fixed_clip') {
+            percent = Math.min(97, Math.round((frameIdx / maxFrames) * 100));
+            statusLabel = `Renderizando frame ${frameIdx}/${maxFrames} (${width}x${height} @ ${fps}fps)...`;
+          } else {
+            const bridgeRatio =
+              snap.totalSteps > 0 ? snap.totalDiscovered / snap.totalSteps : 0;
+            if (snap.overlayPhase === 'ending') {
+              percent = Math.min(97, 93 + Math.round(snap.overlayProgress * 4));
+              statusLabel = `Renderizando Ending (${videoSec}s · ${width}x${height})...`;
+            } else if (snap.winner) {
+              percent = Math.min(93, 88 + Math.round((postVictoryFrames / victoryTailFrames) * 5));
+              statusLabel = `Vencedor alcançou o portal! Finalizando (${videoSec}s)...`;
+            } else {
+              percent = Math.min(
+                87,
+                Math.round(bridgeRatio * 82 + Math.min(5, (videoSec / 120) * 5))
+              );
+              statusLabel = `Renderizando partida (${videoSec}s · Etapa ${snap.furthestStep}/${snap.totalSteps})...`;
+            }
+          }
+
           onProgress({
             phase: 'rendering',
             currentFrame: frameIdx,
-            estimatedTotalFrames: denom,
-            percent: Math.min(97, Math.round((frameIdx / denom) * 100)),
+            estimatedTotalFrames: maxFrames,
+            percent,
             elapsedRenderSec: (performance.now() - startWall) / 1000,
-            statusLabel: `Renderizando frame ${frameIdx} (${width}x${height} @ ${fps}fps)...`,
+            statusLabel,
           });
           await new Promise<void>((r) => setTimeout(r, 0));
         }

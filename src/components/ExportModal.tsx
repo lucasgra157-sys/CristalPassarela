@@ -54,7 +54,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         resolution,
         fps,
         mode,
-        clipDurationSec: mode === 'fixed_clip' ? clipDurationSec : 180,
+        clipDurationSec: mode === 'fixed_clip' ? clipDurationSec : 1800,
         config,
       },
       (p) => setProgress(p)
@@ -268,8 +268,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <p className="text-xs text-rose-300 pt-1">{progress.errorMessage}</p>
               )}
               <div className="flex justify-between text-[11px] font-mono-num text-slate-400">
-                <span>Frame {progress.currentFrame}</span>
-                <span>Tempo {progress.elapsedRenderSec.toFixed(1)}s</span>
+                <span>
+                  Frame {progress.currentFrame} (
+                  {Math.floor(progress.currentFrame / fps / 60)}:
+                  {String(Math.floor((progress.currentFrame / fps) % 60)).padStart(2, '0')} de vídeo)
+                </span>
+                <span>Decorrido {progress.elapsedRenderSec.toFixed(1)}s</span>
               </div>
             </div>
           )}
