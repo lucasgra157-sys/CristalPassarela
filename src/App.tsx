@@ -48,6 +48,8 @@ export default function App() {
   configRef.current = config;
   const previewOverlayRef = useRef(previewOverlay);
   previewOverlayRef.current = previewOverlay;
+  const exportOpenRef = useRef(exportOpen);
+  exportOpenRef.current = exportOpen;
 
   useEffect(() => {
     const mount = canvasMountRef.current;
@@ -102,13 +104,15 @@ export default function App() {
       const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
-      compMgr.step(rawDt, true);
-      sceneMgr.updateKeyLightTarget(compMgr.getActorZ());
-      sceneMgr.render();
+      if (!exportOpenRef.current) {
+        compMgr.step(rawDt, true);
+        sceneMgr.updateKeyLightTarget(compMgr.getActorZ());
+        sceneMgr.render();
 
-      if (now - lastHudSync >= 90) {
-        lastHudSync = now;
-        setSnapshot(compMgr.getSnapshot());
+        if (now - lastHudSync >= 90) {
+          lastHudSync = now;
+          setSnapshot(compMgr.getSnapshot());
+        }
       }
 
       if (sceneMgr.isSoftwareGl) {
