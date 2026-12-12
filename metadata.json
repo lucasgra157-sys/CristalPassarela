@@ -1,0 +1,6 @@
+{
+  "name": "Crystal Bridge — Desafio da Ponte de Cristal 3D",
+  "description": "Simulação 3D cinematográfica em Three.js do Desafio da Ponte de Cristal com competidores autônomos por IA, memória coletiva, física de quebra de vidro, câmeras automáticas e exportação MP4 em até 4K.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
