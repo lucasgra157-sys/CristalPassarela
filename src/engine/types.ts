@@ -21,6 +21,23 @@ export type CameraMode =
   | 'aerial'
   | 'victory';
 
+export type ScenarioTheme =
+  | 'cyber_abyss'
+  | 'candy_sky'
+  | 'lava_volcano'
+  | 'neon_arcade'
+  | 'space_galaxy';
+
+export const SCENARIO_LABELS: Record<ScenarioTheme, string> = {
+  cyber_abyss: 'Abismo Cristalino',
+  candy_sky: 'Mundo Doce',
+  lava_volcano: 'Vulcão de Lava',
+  neon_arcade: 'Cidade Neon',
+  space_galaxy: 'Galáxia Espacial',
+};
+
+export type PlatformImageMode = 'per_tile' | 'per_pair';
+
 export type CompetitorState =
   | 'waiting'
   | 'approaching'
@@ -85,6 +102,9 @@ export interface SimulationConfig {
   channelName: string;
   enableIntro: boolean;
   enableEnding: boolean;
+  scenario: ScenarioTheme;
+  platformImages: string[];
+  platformImageMode: PlatformImageMode;
 }
 
 export interface AudioSettings {
@@ -142,6 +162,9 @@ export const DEFAULT_CONFIG: SimulationConfig = {
   channelName: 'SUPER PONTE KIDS',
   enableIntro: true,
   enableEnding: true,
+  scenario: 'cyber_abyss',
+  platformImages: [],
+  platformImageMode: 'per_pair',
 };
 
 export const PERSONALITY_LABELS: Record<AIPersonality, string> = {

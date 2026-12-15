@@ -63,7 +63,8 @@ export default function App() {
       sceneMgr.isSoftwareGl,
       sceneMgr.renderer.capabilities.getMaxAnisotropy(),
       audioMgr,
-      DEFAULT_CONFIG
+      DEFAULT_CONFIG,
+      (scenario) => sceneMgr.applyScenarioTheme(scenario)
     );
 
     sceneMgr.setContextCallbacks(

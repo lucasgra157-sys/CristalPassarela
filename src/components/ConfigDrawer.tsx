@@ -1,9 +1,12 @@
-import React from 'react';
-import { X } from 'lucide-react';
+import React, { useRef } from 'react';
+import { ImagePlus, Trash2, X } from 'lucide-react';
 import {
   AudioSettings,
   DifficultyLevel,
   IntelligenceMode,
+  PlatformImageMode,
+  SCENARIO_LABELS,
+  ScenarioTheme,
   SimulationConfig,
 } from '../engine/types';
 
@@ -36,6 +39,46 @@ const INTELLIGENCE_MODES: { id: IntelligenceMode; label: string }[] = [
   { id: 'mixed', label: 'Competidores Mistos' },
 ];
 
+const SCENARIO_OPTIONS: { id: ScenarioTheme; swatch: string }[] = [
+  { id: 'cyber_abyss', swatch: 'from-slate-900 to-sky-500' },
+  { id: 'candy_sky', swatch: 'from-sky-300 to-pink-400' },
+  { id: 'lava_volcano', swatch: 'from-stone-900 to-orange-500' },
+  { id: 'neon_arcade', swatch: 'from-indigo-950 to-fuchsia-500' },
+  { id: 'space_galaxy', swatch: 'from-slate-950 to-indigo-400' },
+];
+
+async function resizeImageFileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 512;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        // Center-crop cover so any image aspect ratio fills the crystal tile cleanly
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        const dx = (size - w) * 0.5;
+        const dy = (size - h) * 0.5;
+        ctx.drawImage(img, dx, dy, w, h);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.onerror = () => reject(new Error('Falha ao carregar imagem'));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('Falha ao ler arquivo'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export const ConfigDrawer: React.FC<ConfigDrawerProps> = ({
   open,
   config,
@@ -46,7 +89,33 @@ export const ConfigDrawer: React.FC<ConfigDrawerProps> = ({
   onPreviewIntro,
   onPreviewEnding,
 }) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   if (!open) return null;
+
+  const handleImageFilesSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const encoded = await Promise.all(
+      files.map((f) => resizeImageFileToDataUrl(f).catch(() => null))
+    );
+    const valid = encoded.filter((x): x is string => Boolean(x));
+    if (valid.length > 0) {
+      onUpdateConfig({
+        platformImages: [...config.platformImages, ...valid],
+      });
+    }
+  };
+
+  const handleRemovePlatformImage = (idx: number) => {
+    onUpdateConfig({
+      platformImages: config.platformImages.filter((_, i) => i !== idx),
+    });
+  };
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/55">
@@ -166,6 +235,130 @@ export const ConfigDrawer: React.FC<ConfigDrawerProps> = ({
                 />
               </div>
             </div>
+          </section>
+
+          <hr className="border-slate-800" />
+
+          {/* CENÁRIO 3D */}
+          <section className="space-y-3">
+            <h3 className="text-xs font-bold tracking-wide text-sky-400">
+              Cenário 3D
+            </h3>
+            <div className="grid grid-cols-2 gap-2">
+              {SCENARIO_OPTIONS.map((sc) => (
+                <button
+                  key={sc.id}
+                  onClick={() => onUpdateConfig({ scenario: sc.id })}
+                  className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                    config.scenario === sc.id
+                      ? 'border-sky-400 bg-sky-500/20 text-white'
+                      : 'border-slate-700 bg-slate-800/70 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <span
+                    className={`h-4 w-4 rounded-sm bg-gradient-to-br ${sc.swatch} shrink-0 border border-white/20`}
+                  />
+                  <span className="truncate">{SCENARIO_LABELS[sc.id]}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <hr className="border-slate-800" />
+
+          {/* IMAGENS NAS PLATAFORMAS */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold tracking-wide text-sky-400">
+                Imagens nas Plataformas
+              </h3>
+              {config.platformImages.length > 0 && (
+                <button
+                  onClick={() => onUpdateConfig({ platformImages: [] })}
+                  className="flex items-center gap-1 text-[11px] font-medium text-rose-300 hover:text-rose-200"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  <span>Limpar todas</span>
+                </button>
+              )}
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleImageFilesSelected}
+              className="hidden"
+            />
+
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-sky-500/60 bg-sky-500/10 px-3 py-2.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 transition-colors"
+            >
+              <ImagePlus className="h-4 w-4" />
+              <span>Adicionar Imagens às Plataformas</span>
+            </button>
+
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              {config.platformImages.length === 0
+                ? 'Nenhuma imagem adicionada (usando vidro cristalino padrão).'
+                : config.platformImages.length === 1
+                ? '1 imagem adicionada: ela se repete em todos os pares (esquerda e direita).'
+                : config.platformImageMode === 'per_pair'
+                ? `${config.platformImages.length} imagens adicionadas: cada par horizontal usa a mesma imagem, intercalando entre as etapas.`
+                : `${config.platformImages.length} imagens adicionadas: alternadas entre esquerda e direita.`}
+            </p>
+
+            {config.platformImages.length >= 2 && (
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { id: 'per_pair', label: 'Mesma imagem no par (E = D)' },
+                    { id: 'per_tile', label: 'Alternar E / D' },
+                  ] as { id: PlatformImageMode; label: string }[]
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => onUpdateConfig({ platformImageMode: m.id })}
+                    className={`rounded-lg border py-1.5 px-2 text-[11px] font-semibold transition-colors ${
+                      config.platformImageMode === m.id
+                        ? 'border-sky-400 bg-sky-500 text-slate-950'
+                        : 'border-slate-700 bg-slate-800/70 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {config.platformImages.length > 0 && (
+              <div className="grid grid-cols-4 gap-2 pt-1">
+                {config.platformImages.map((src, idx) => (
+                  <div
+                    key={`${idx}-${src.slice(0, 24)}`}
+                    className="group relative aspect-square overflow-hidden rounded-lg border border-slate-700 bg-slate-900"
+                  >
+                    <img
+                      src={src}
+                      alt={`Plataforma ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="absolute bottom-1 left-1 rounded bg-slate-950/80 px-1 text-[10px] font-mono-num font-bold text-white">
+                      #{idx + 1}
+                    </span>
+                    <button
+                      onClick={() => handleRemovePlatformImage(idx)}
+                      title="Remover imagem"
+                      className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded bg-rose-600/90 text-white opacity-85 hover:opacity-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           <hr className="border-slate-800" />

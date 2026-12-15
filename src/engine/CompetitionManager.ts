@@ -13,6 +13,7 @@ import {
   COMPETITOR_PALETTE,
   CompetitorRecord,
   DEFAULT_CONFIG,
+  ScenarioTheme,
   SeededRNG,
   SimulationConfig,
   SimulationSnapshot,
@@ -76,6 +77,7 @@ export class CompetitionManager {
   private calloutText = 'QUEM VAI CONSEGUIR?';
   private calloutTone: SimulationSnapshot['calloutTone'] = 'neutral';
   private calloutKey = 1;
+  private onScenarioChange?: (scenario: ScenarioTheme) => void;
 
   constructor(
     scene: THREE.Scene,
@@ -83,11 +85,13 @@ export class CompetitionManager {
     isSoftwareGl: boolean,
     maxAnisotropy: number,
     audioMgr: AudioManager,
-    initialConfig: SimulationConfig = DEFAULT_CONFIG
+    initialConfig: SimulationConfig = DEFAULT_CONFIG,
+    onScenarioChange?: (scenario: ScenarioTheme) => void
   ) {
     this.config = { ...initialConfig };
     this.rng = new SeededRNG(this.config.seed);
     this.audioMgr = audioMgr;
+    this.onScenarioChange = onScenarioChange;
 
     this.bridgeGen = new BridgeGenerator(scene, maxAnisotropy);
     this.platformMgr = new PlatformManager(scene, isSoftwareGl, maxAnisotropy);
@@ -99,6 +103,10 @@ export class CompetitionManager {
     this.cameraMgr = new CameraManager(camera);
 
     this.startCompetition(true, false);
+  }
+
+  public async waitForAssetsReady(): Promise<void> {
+    await this.platformMgr.waitForAssetsReady();
   }
 
   public getConfig(): SimulationConfig {
@@ -127,7 +135,8 @@ export class CompetitionManager {
       prev.steps !== next.steps ||
       prev.bridgeWidth !== next.bridgeWidth ||
       prev.bridgeHeight !== next.bridgeHeight ||
-      prev.stepDistance !== next.stepDistance;
+      prev.stepDistance !== next.stepDistance ||
+      prev.scenario !== next.scenario;
 
     const rosterChanged =
       prev.competitorCount !== next.competitorCount ||
@@ -138,6 +147,13 @@ export class CompetitionManager {
       // Rebuild keeping same seed if only speed/times didn't trigger, or clean restart
       this.startCompetition(geometryChanged, !geometryChanged);
       return;
+    }
+
+    if (
+      prev.platformImages !== next.platformImages ||
+      prev.platformImageMode !== next.platformImageMode
+    ) {
+      this.platformMgr.updateTileImages(next);
     }
 
     // Live-update AI timing parameters for waiting/future competitors
@@ -169,6 +185,7 @@ export class CompetitionManager {
     this.bridgeGen.setVictoryBoost(false);
 
     if (rebuildBridge) {
+      this.onScenarioChange?.(this.config.scenario);
       this.bridgeGen.build(this.config);
     }
     this.platformMgr.generateCourse(this.config, reuseSequence);

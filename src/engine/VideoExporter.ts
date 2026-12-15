@@ -150,15 +150,18 @@ export class VideoExporter {
         autoContinue: false,
       };
 
+      const innerSceneMgr = sceneMgr;
       compMgr = new CompetitionManager(
-        sceneMgr.scene,
-        sceneMgr.camera,
-        sceneMgr.isSoftwareGl,
-        sceneMgr.renderer.capabilities.getMaxAnisotropy(),
+        innerSceneMgr.scene,
+        innerSceneMgr.camera,
+        innerSceneMgr.isSoftwareGl,
+        innerSceneMgr.renderer.capabilities.getMaxAnisotropy(),
         audioMgr,
-        exportConfig
+        exportConfig,
+        (scenario) => innerSceneMgr.applyScenarioTheme(scenario)
       );
-      sceneMgr.prewarmShaders();
+      await compMgr.waitForAssetsReady();
+      innerSceneMgr.prewarmShaders();
 
       const muxer = new Muxer({
         target: new ArrayBufferTarget(),

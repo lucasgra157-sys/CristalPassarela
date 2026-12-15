@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SeededRNG, SimulationConfig, TileSide } from './types';
+import { ScenarioTheme, SeededRNG, SimulationConfig, TileSide } from './types';
 
 export type TileVisualState = 'intact' | 'cracking' | 'shattered';
 
@@ -12,6 +12,8 @@ export interface PlatformTile {
   group: THREE.Group;
   glassMesh: THREE.Mesh;
   frameMesh: THREE.Mesh;
+  imageMesh: THREE.Mesh;
+  cueMesh: THREE.Mesh;
   crackOverlay: THREE.Mesh;
   basePos: THREE.Vector3;
   bounceY: number;
@@ -19,6 +21,42 @@ export interface PlatformTile {
   width: number;
   depth: number;
 }
+
+const SCENARIO_FRAME_COLORS: Record<
+  ScenarioTheme,
+  { left: number; right: number; leftEmissive: number; rightEmissive: number }
+> = {
+  cyber_abyss: {
+    left: 0x22d3ee,
+    right: 0x38bdf8,
+    leftEmissive: 0x06b6d4,
+    rightEmissive: 0x0284c7,
+  },
+  candy_sky: {
+    left: 0xf472b6,
+    right: 0x38bdf8,
+    leftEmissive: 0xdb2777,
+    rightEmissive: 0x0284c7,
+  },
+  lava_volcano: {
+    left: 0xf97316,
+    right: 0xfacc15,
+    leftEmissive: 0xea580c,
+    rightEmissive: 0xca8a04,
+  },
+  neon_arcade: {
+    left: 0xe879f9,
+    right: 0x22d3ee,
+    leftEmissive: 0xc026d3,
+    rightEmissive: 0x0891b2,
+  },
+  space_galaxy: {
+    left: 0x818cf8,
+    right: 0x38bdf8,
+    leftEmissive: 0x4f46e5,
+    rightEmissive: 0x0284c7,
+  },
+};
 
 export class PlatformManager {
   private scene: THREE.Scene;
@@ -31,6 +69,10 @@ export class PlatformManager {
   private labelTextures: { left?: THREE.CanvasTexture; right?: THREE.CanvasTexture } = {};
   private sharedBracketGeo: THREE.BufferGeometry | null = null;
   private sharedBracketMat: THREE.MeshStandardMaterial | null = null;
+  private customImageCache = new Map<
+    string,
+    { texture: THREE.Texture; ready: Promise<void> }
+  >();
 
   constructor(scene: THREE.Scene, isSoftwareGl: boolean, maxAnisotropy = 4) {
     this.scene = scene;
@@ -54,6 +96,82 @@ export class PlatformManager {
     });
   }
 
+  private syncCustomTextures(urls: string[]): THREE.Texture[] {
+    const activeSet = new Set(urls);
+    for (const [key, entry] of this.customImageCache.entries()) {
+      if (!activeSet.has(key)) {
+        entry.texture.dispose();
+        this.customImageCache.delete(key);
+      }
+    }
+
+    return urls.map((url) => {
+      const cached = this.customImageCache.get(url);
+      if (cached) return cached.texture;
+
+      const img = new Image();
+      const tex = new THREE.Texture(img);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this.maxAnisotropy;
+
+      const ready = new Promise<void>((resolve) => {
+        img.onload = () => {
+          tex.needsUpdate = true;
+          resolve();
+        };
+        img.onerror = () => resolve();
+      });
+      img.src = url;
+      if (img.complete && img.naturalWidth > 0) {
+        tex.needsUpdate = true;
+      }
+
+      this.customImageCache.set(url, { texture: tex, ready });
+      return tex;
+    });
+  }
+
+  public async waitForAssetsReady(): Promise<void> {
+    const promises = Array.from(this.customImageCache.values()).map((e) => e.ready);
+    await Promise.all(promises);
+  }
+
+  private resolveTileImageTexture(
+    textures: THREE.Texture[],
+    stepIndex: number,
+    side: TileSide,
+    mode: SimulationConfig['platformImageMode']
+  ): THREE.Texture | null {
+    if (textures.length === 0) return null;
+    if (textures.length === 1) return textures[0];
+    if (mode === 'per_pair') {
+      return textures[stepIndex % textures.length];
+    }
+    const flatIdx = stepIndex * 2 + (side === 'left' ? 0 : 1);
+    return textures[flatIdx % textures.length];
+  }
+
+  public updateTileImages(config: SimulationConfig): void {
+    const textures = this.syncCustomTextures(config.platformImages ?? []);
+    for (let step = 0; step < this.tiles.length; step++) {
+      const pair = this.tiles[step];
+      for (const tile of [pair.left, pair.right]) {
+        const tex = this.resolveTileImageTexture(
+          textures,
+          step,
+          tile.side,
+          config.platformImageMode
+        );
+        const imgMat = tile.imageMesh.material as THREE.MeshBasicMaterial;
+        imgMat.map = tex;
+        imgMat.needsUpdate = true;
+        const hasImg = Boolean(tex);
+        tile.imageMesh.visible = hasImg && tile.state !== 'shattered';
+        tile.cueMesh.visible = !hasImg;
+      }
+    }
+  }
+
   public generateCourse(config: SimulationConfig, reuseSequence = false): void {
     if (!reuseSequence || this.safeSides.length !== config.steps) {
       const rng = new SeededRNG(config.seed);
@@ -68,6 +186,8 @@ export class PlatformManager {
   public buildPlatforms(config: SimulationConfig): void {
     this.clearTiles();
 
+    const customTextures = this.syncCustomTextures(config.platformImages ?? []);
+    const frameColors = SCENARIO_FRAME_COLORS[config.scenario ?? 'cyber_abyss'];
     const tileWidth = Math.max(1.5, config.bridgeWidth * 0.38);
     const tileDepth = Math.max(1.6, Math.min(config.stepDistance * 0.68, 2.75));
     const laneOffset = config.bridgeWidth * 0.265;
@@ -75,6 +195,7 @@ export class PlatformManager {
     // Beveled crystal slab geometry
     const slabGeo = this.createBeveledSlabGeometry(tileWidth, tileDepth, 0.16);
     const frameGeo = this.createFrameGeometry(tileWidth + 0.08, tileDepth + 0.08, 0.14);
+    const imgGeo = new THREE.PlaneGeometry(tileWidth * 0.86, tileDepth * 0.86);
     const crackGeo = new THREE.PlaneGeometry(tileWidth * 0.92, tileDepth * 0.92);
     const cueGeo = new THREE.PlaneGeometry(0.46, 0.46);
 
@@ -92,8 +213,11 @@ export class PlatformManager {
         tileDepth,
         slabGeo,
         frameGeo,
+        imgGeo,
         crackGeo,
-        cueGeo
+        cueGeo,
+        frameColors,
+        this.resolveTileImageTexture(customTextures, step, 'left', config.platformImageMode)
       );
 
       const rightTile = this.createSingleTile(
@@ -106,8 +230,11 @@ export class PlatformManager {
         tileDepth,
         slabGeo,
         frameGeo,
+        imgGeo,
         crackGeo,
-        cueGeo
+        cueGeo,
+        frameColors,
+        this.resolveTileImageTexture(customTextures, step, 'right', config.platformImageMode)
       );
 
       this.tiles.push({ left: leftTile, right: rightTile });
@@ -115,6 +242,7 @@ export class PlatformManager {
 
     slabGeo.dispose();
     frameGeo.dispose();
+    imgGeo.dispose();
     crackGeo.dispose();
     cueGeo.dispose();
   }
@@ -129,8 +257,11 @@ export class PlatformManager {
     depth: number,
     slabGeo: THREE.BufferGeometry,
     frameGeo: THREE.BufferGeometry,
+    imgGeo: THREE.BufferGeometry,
     crackGeo: THREE.BufferGeometry,
-    cueGeo: THREE.BufferGeometry
+    cueGeo: THREE.BufferGeometry,
+    frameColors: { left: number; right: number; leftEmissive: number; rightEmissive: number },
+    customTexture: THREE.Texture | null
   ): PlatformTile {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
@@ -156,10 +287,10 @@ export class PlatformManager {
     glassMesh.receiveShadow = true;
     group.add(glassMesh);
 
-    // 2. Luminous Cyan/Blue Edge Frame
+    // 2. Luminous Scenario-Themed Edge Frame
     const frameMat = new THREE.MeshStandardMaterial({
-      color: side === 'left' ? 0x22d3ee : 0x38bdf8,
-      emissive: side === 'left' ? 0x06b6d4 : 0x0284c7,
+      color: side === 'left' ? frameColors.left : frameColors.right,
+      emissive: side === 'left' ? frameColors.leftEmissive : frameColors.rightEmissive,
       emissiveIntensity: 0.55,
       metalness: 0.65,
       roughness: 0.25,
@@ -184,7 +315,23 @@ export class PlatformManager {
       });
     }
 
-    // 4. Subtle visual cue badge (inlaid corner marking)
+    // 4. Custom Uploaded Image Inlay (if provided)
+    const imageMat = new THREE.MeshBasicMaterial({
+      map: customTexture,
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const imageMesh = new THREE.Mesh(imgGeo.clone(), imageMat);
+    imageMesh.rotation.x = -Math.PI / 2;
+    imageMesh.position.y = 0.008;
+    imageMesh.visible = Boolean(customTexture);
+    group.add(imageMesh);
+
+    // 5. Subtle visual cue badge (inlaid corner marking, hidden if custom image fills tile)
     const cueMat = new THREE.MeshBasicMaterial({
       map: side === 'left' ? this.labelTextures.left : this.labelTextures.right,
       transparent: true,
@@ -197,9 +344,10 @@ export class PlatformManager {
     const cueMesh = new THREE.Mesh(cueGeo.clone(), cueMat);
     cueMesh.rotation.x = -Math.PI / 2;
     cueMesh.position.set(0, 0.006, depth * 0.28);
+    cueMesh.visible = !customTexture;
     group.add(cueMesh);
 
-    // 5. Progressive Fracture Overlay
+    // 6. Progressive Fracture Overlay
     const crackMat = new THREE.MeshBasicMaterial({
       map: this.crackTextures[0],
       transparent: true,
@@ -211,7 +359,7 @@ export class PlatformManager {
     });
     const crackOverlay = new THREE.Mesh(crackGeo.clone(), crackMat);
     crackOverlay.rotation.x = -Math.PI / 2;
-    crackOverlay.position.y = 0.012;
+    crackOverlay.position.y = 0.014;
     crackOverlay.visible = false;
     group.add(crackOverlay);
 
@@ -226,6 +374,8 @@ export class PlatformManager {
       group,
       glassMesh,
       frameMesh,
+      imageMesh,
+      cueMesh,
       crackOverlay,
       basePos: new THREE.Vector3(x, 0, z),
       bounceY: 0,
@@ -274,6 +424,8 @@ export class PlatformManager {
   public shatterTile(tile: PlatformTile): void {
     tile.state = 'shattered';
     tile.glassMesh.visible = false;
+    tile.imageMesh.visible = false;
+    tile.cueMesh.visible = false;
     tile.crackOverlay.visible = false;
     // Leave broken frame dimmed so spectators clearly see the shattered gap
     const frameMat = tile.frameMesh.material as THREE.MeshStandardMaterial;
@@ -474,6 +626,10 @@ export class PlatformManager {
         (tile.glassMesh.material as THREE.Material).dispose();
         tile.frameMesh.geometry.dispose();
         (tile.frameMesh.material as THREE.Material).dispose();
+        tile.imageMesh.geometry.dispose();
+        (tile.imageMesh.material as THREE.Material).dispose();
+        tile.cueMesh.geometry.dispose();
+        (tile.cueMesh.material as THREE.Material).dispose();
         tile.crackOverlay.geometry.dispose();
         (tile.crackOverlay.material as THREE.Material).dispose();
       }
@@ -491,6 +647,10 @@ export class PlatformManager {
     this.labelTextures.right?.dispose();
     this.sharedBracketGeo?.dispose();
     this.sharedBracketMat?.dispose();
+    for (const entry of this.customImageCache.values()) {
+      entry.texture.dispose();
+    }
+    this.customImageCache.clear();
     this.scene.remove(this.rootGroup);
   }
 }

@@ -1,5 +1,135 @@
 import * as THREE from 'three';
-import { SeededRNG, SimulationConfig } from './types';
+import { ScenarioTheme, SeededRNG, SimulationConfig } from './types';
+
+interface ThemePalette {
+  darkSteel: number;
+  brushedAlloy: number;
+  deckBg: string;
+  deckGrid: string;
+  trim: number;
+  trimEmissive: number;
+  gold: number;
+  goldEmissive: number;
+  monolith: number;
+  beacon: number;
+  cloud: number;
+  cloudEmissive: number;
+  cloudOpacity: number;
+  abyssFloor: number;
+  trampPad1: number;
+  trampPad2: number;
+  trampLight: number;
+  portalColor: number;
+  portalEmissive: number;
+}
+
+const THEME_PALETTES: Record<ScenarioTheme, ThemePalette> = {
+  cyber_abyss: {
+    darkSteel: 0x1a2436,
+    brushedAlloy: 0x475569,
+    deckBg: '#182234',
+    deckGrid: 'rgba(56, 189, 248, 0.14)',
+    trim: 0x38bdf8,
+    trimEmissive: 0x0ea5e9,
+    gold: 0xfbbf24,
+    goldEmissive: 0xd97706,
+    monolith: 0x0f172a,
+    beacon: 0x0ea5e9,
+    cloud: 0x1e293b,
+    cloudEmissive: 0x0c192c,
+    cloudOpacity: 0.62,
+    abyssFloor: 0x060b16,
+    trampPad1: 0x0284c7,
+    trampPad2: 0xf59e0b,
+    trampLight: 0x38bdf8,
+    portalColor: 0x38bdf8,
+    portalEmissive: 0x0284c7,
+  },
+  candy_sky: {
+    darkSteel: 0xf8fafc,
+    brushedAlloy: 0xcbd5e1,
+    deckBg: '#f1f5f9',
+    deckGrid: 'rgba(244, 114, 182, 0.25)',
+    trim: 0xf472b6,
+    trimEmissive: 0xdb2777,
+    gold: 0xfbbf24,
+    goldEmissive: 0xf59e0b,
+    monolith: 0xfde68a,
+    beacon: 0xf472b6,
+    cloud: 0xffffff,
+    cloudEmissive: 0xe0f2fe,
+    cloudOpacity: 0.88,
+    abyssFloor: 0x38bdf8,
+    trampPad1: 0xec4899,
+    trampPad2: 0x34d399,
+    trampLight: 0xf9a8d4,
+    portalColor: 0xf472b6,
+    portalEmissive: 0xdb2777,
+  },
+  lava_volcano: {
+    darkSteel: 0x1c1917,
+    brushedAlloy: 0x44403c,
+    deckBg: '#1c1512',
+    deckGrid: 'rgba(249, 115, 22, 0.22)',
+    trim: 0xf97316,
+    trimEmissive: 0xea580c,
+    gold: 0xfacc15,
+    goldEmissive: 0xca8a04,
+    monolith: 0x292524,
+    beacon: 0xef4444,
+    cloud: 0x451a03,
+    cloudEmissive: 0x7c2d12,
+    cloudOpacity: 0.56,
+    abyssFloor: 0x9a3412,
+    trampPad1: 0xdc2626,
+    trampPad2: 0xf59e0b,
+    trampLight: 0xf97316,
+    portalColor: 0xfb923c,
+    portalEmissive: 0xea580c,
+  },
+  neon_arcade: {
+    darkSteel: 0x1e1b4b,
+    brushedAlloy: 0x4338ca,
+    deckBg: '#16113a',
+    deckGrid: 'rgba(232, 121, 249, 0.25)',
+    trim: 0xe879f9,
+    trimEmissive: 0xc026d3,
+    gold: 0x22d3ee,
+    goldEmissive: 0x0891b2,
+    monolith: 0x171036,
+    beacon: 0x22d3ee,
+    cloud: 0x2e1065,
+    cloudEmissive: 0x4c1d95,
+    cloudOpacity: 0.58,
+    abyssFloor: 0x0d061f,
+    trampPad1: 0xc026d3,
+    trampPad2: 0x06b6d4,
+    trampLight: 0xe879f9,
+    portalColor: 0xe879f9,
+    portalEmissive: 0xa21caf,
+  },
+  space_galaxy: {
+    darkSteel: 0x111827,
+    brushedAlloy: 0x64748b,
+    deckBg: '#0f172a',
+    deckGrid: 'rgba(129, 140, 248, 0.22)',
+    trim: 0x818cf8,
+    trimEmissive: 0x4f46e5,
+    gold: 0xfde047,
+    goldEmissive: 0xd97706,
+    monolith: 0x1e1b4b,
+    beacon: 0x38bdf8,
+    cloud: 0x1e1b4b,
+    cloudEmissive: 0x312e81,
+    cloudOpacity: 0.45,
+    abyssFloor: 0x020617,
+    trampPad1: 0x4f46e5,
+    trampPad2: 0x06b6d4,
+    trampLight: 0x818cf8,
+    portalColor: 0x818cf8,
+    portalEmissive: 0x4f46e5,
+  },
+};
 
 interface CloudDriftItem {
   baseX: number;
@@ -62,6 +192,7 @@ export class BridgeGenerator {
   public build(config: SimulationConfig): void {
     this.clear();
 
+    const palette = THEME_PALETTES[config.scenario ?? 'cyber_abyss'];
     const rng = new SeededRNG(config.seed + 77);
     const { steps, bridgeWidth, bridgeHeight, stepDistance } = config;
     const bridgeLength = (steps + 1) * stepDistance;
@@ -74,33 +205,33 @@ export class BridgeGenerator {
     const laneOffset = this.getLaneOffset(config);
 
     // Materials (varied roughness/metalness for architectural realism)
-    const deckTexture = this.createDeckGridTexture();
+    const deckTexture = this.createDeckGridTexture(palette.deckBg, palette.deckGrid);
     const darkSteelMat = new THREE.MeshStandardMaterial({
-      color: 0x1a2436,
-      metalness: 0.85,
-      roughness: 0.32,
+      color: palette.darkSteel,
+      metalness: config.scenario === 'candy_sky' ? 0.25 : 0.85,
+      roughness: config.scenario === 'candy_sky' ? 0.45 : 0.32,
     });
     const brushedAlloyMat = new THREE.MeshStandardMaterial({
-      color: 0x475569,
-      metalness: 0.9,
-      roughness: 0.2,
+      color: palette.brushedAlloy,
+      metalness: config.scenario === 'candy_sky' ? 0.35 : 0.9,
+      roughness: config.scenario === 'candy_sky' ? 0.35 : 0.2,
     });
     const deckFloorMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
+      color: config.scenario === 'candy_sky' ? 0xffffff : 0x1e293b,
       map: deckTexture,
-      metalness: 0.35,
+      metalness: 0.25,
       roughness: 0.62,
     });
     const cyanTrimMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0ea5e9,
+      color: palette.trim,
+      emissive: palette.trimEmissive,
       emissiveIntensity: 0.55,
       roughness: 0.28,
       metalness: 0.3,
     });
     const goldTrimMat = new THREE.MeshStandardMaterial({
-      color: 0xfbbf24,
-      emissive: 0xd97706,
+      color: palette.gold,
+      emissive: palette.goldEmissive,
       emissiveIntensity: 0.55,
       roughness: 0.25,
       metalness: 0.65,
@@ -331,8 +462,8 @@ export class BridgeGenerator {
     portalGroup.add(pedestalRing);
 
     const portalMatOuter = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0284c7,
+      color: palette.portalColor,
+      emissive: palette.portalEmissive,
       emissiveIntensity: 1.05,
       metalness: 0.7,
       roughness: 0.2,
@@ -345,8 +476,8 @@ export class BridgeGenerator {
     portalGroup.add(this.portalRingOuter);
 
     const portalMatInner = new THREE.MeshStandardMaterial({
-      color: 0xfde047,
-      emissive: 0xf59e0b,
+      color: palette.gold,
+      emissive: palette.goldEmissive,
       emissiveIntensity: 1.25,
       metalness: 0.6,
       roughness: 0.18,
@@ -359,7 +490,7 @@ export class BridgeGenerator {
     portalGroup.add(this.portalRingInner);
 
     const coreMat = new THREE.MeshBasicMaterial({
-      color: 0x7dd3fc,
+      color: palette.portalColor,
       transparent: true,
       opacity: 0.18,
       side: THREE.DoubleSide,
@@ -369,76 +500,35 @@ export class BridgeGenerator {
     this.portalCore.position.y = 3.55;
     portalGroup.add(this.portalCore);
 
-    this.portalLight = new THREE.PointLight(0x38bdf8, 2.6, 22, 1.5);
+    this.portalLight = new THREE.PointLight(palette.portalColor, 2.4, 22, 1.5);
     this.portalLight.position.set(0, 3.6, 1.2);
     portalGroup.add(this.portalLight);
 
     finishGroup.add(portalGroup);
     this.rootGroup.add(finishGroup);
 
-    // 5. DISTANT ARCHITECTURAL MONOLITHS IN THE ABYSS (InstancedMesh)
-    const monolithCount = 34;
-    const monolithGeo = new THREE.BoxGeometry(1, 1, 1);
-    const monolithMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      metalness: 0.55,
-      roughness: 0.65,
-    });
-    const monolithInst = new THREE.InstancedMesh(
-      monolithGeo,
-      monolithMat,
-      monolithCount
+    // 5. SCENARIO-SPECIFIC DISTANT ARCHITECTURE & PROPS
+    this.buildScenarioArchitecture(
+      config.scenario,
+      palette,
+      bridgeWidth,
+      bridgeHeight,
+      bridgeLength,
+      rng
     );
-    const beaconSlitMat = new THREE.MeshStandardMaterial({
-      color: 0x0ea5e9,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 0.45,
-      roughness: 0.35,
-    });
-    const slitInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.18, 0.6, 0.18),
-      beaconSlitMat,
-      monolithCount
-    );
-
-    for (let i = 0; i < monolithCount; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const distX = side * rng.range(bridgeWidth * 2.6, 85);
-      const distZ = rng.range(25, -(bridgeLength + 45));
-      const h = rng.range(bridgeHeight * 0.9, bridgeHeight * 2.1);
-      const w = rng.range(4.5, 14);
-      const d = rng.range(4.5, 14);
-      const topY = rng.range(-bridgeHeight * 0.22, 22);
-
-      this.dummy.position.set(distX, topY - h * 0.5, distZ);
-      this.dummy.rotation.set(0, rng.range(-0.35, 0.35), 0);
-      this.dummy.scale.set(w, h, d);
-      this.dummy.updateMatrix();
-      monolithInst.setMatrixAt(i, this.dummy.matrix);
-
-      this.dummy.position.set(distX, topY + 0.5, distZ);
-      this.dummy.scale.set(w * 0.72, 0.4, d * 0.72);
-      this.dummy.updateMatrix();
-      slitInst.setMatrixAt(i, this.dummy.matrix);
-    }
-    monolithInst.instanceMatrix.needsUpdate = true;
-    slitInst.instanceMatrix.needsUpdate = true;
-    monolithInst.computeBoundingSphere();
-    slitInst.computeBoundingSphere();
-    this.rootGroup.add(monolithInst, slitInst);
 
     // 6. DEEP ABYSS VOLUMETRIC-STYLE DRIFTING CLOUDS (InstancedMesh)
     const cloudCount = 72;
     this.cloudItems = [];
     const cloudGeo = new THREE.DodecahedronGeometry(1, 1);
     const cloudMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      emissive: 0x0c192c,
-      emissiveIntensity: 0.45,
+      color: palette.cloud,
+      emissive: palette.cloudEmissive,
+      emissiveIntensity: config.scenario === 'candy_sky' ? 0.25 : 0.45,
       roughness: 0.95,
       metalness: 0.0,
       transparent: true,
-      opacity: 0.62,
+      opacity: palette.cloudOpacity,
       depthWrite: false,
     });
     this.cloudMesh = new THREE.InstancedMesh(cloudGeo, cloudMat, cloudCount);
@@ -466,19 +556,241 @@ export class BridgeGenerator {
     this.rootGroup.add(this.cloudMesh);
 
     // 7. GIANT SAFETY TRAMPOLINE ("CAMA ELÁSTICA") BELOW THE BRIDGE
-    this.buildTrampoline(bridgeWidth, bridgeLength, bridgeHeight, darkSteelMat, brushedAlloyMat);
+    this.buildTrampoline(
+      bridgeWidth,
+      bridgeLength,
+      bridgeHeight,
+      darkSteelMat,
+      brushedAlloyMat,
+      palette
+    );
 
-    // Abyss bottom mist glow plane below the trampoline
+    // Abyss bottom mist/lava/sky floor plane below the trampoline
     const mistPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(460, bridgeLength + 260),
-      new THREE.MeshBasicMaterial({
-        color: 0x060b16,
-        side: THREE.DoubleSide,
-      })
+      config.scenario === 'lava_volcano'
+        ? new THREE.MeshStandardMaterial({
+            color: 0xea580c,
+            emissive: 0xc2410c,
+            emissiveIntensity: 0.85,
+            roughness: 0.45,
+            side: THREE.DoubleSide,
+          })
+        : new THREE.MeshBasicMaterial({
+            color: palette.abyssFloor,
+            side: THREE.DoubleSide,
+          })
     );
     mistPlane.rotation.x = -Math.PI / 2;
     mistPlane.position.set(0, -bridgeHeight * 1.35, -bridgeLength * 0.5);
     this.rootGroup.add(mistPlane);
+  }
+
+  private buildScenarioArchitecture(
+    scenario: ScenarioTheme,
+    palette: ThemePalette,
+    bridgeWidth: number,
+    bridgeHeight: number,
+    bridgeLength: number,
+    rng: SeededRNG
+  ): void {
+    const monolithCount = 34;
+
+    if (scenario === 'lava_volcano') {
+      // Jagged volcanic basalt cones & glowing magma veins
+      const coneGeo = new THREE.ConeGeometry(1, 1, 6);
+      const coneMat = new THREE.MeshStandardMaterial({
+        color: 0x292524,
+        roughness: 0.85,
+        metalness: 0.15,
+      });
+      const coneInst = new THREE.InstancedMesh(coneGeo, coneMat, monolithCount);
+      const magmaCapGeo = new THREE.CylinderGeometry(0.35, 0.65, 0.5, 6);
+      const magmaCapMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0xea580c,
+        emissiveIntensity: 1.0,
+        roughness: 0.35,
+      });
+      const capInst = new THREE.InstancedMesh(magmaCapGeo, magmaCapMat, monolithCount);
+
+      for (let i = 0; i < monolithCount; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const distX = side * rng.range(bridgeWidth * 2.8, 88);
+        const distZ = rng.range(25, -(bridgeLength + 45));
+        const h = rng.range(bridgeHeight * 0.9, bridgeHeight * 2.0);
+        const r = rng.range(5, 13);
+        const topY = rng.range(-bridgeHeight * 0.18, 18);
+
+        this.dummy.position.set(distX, topY - h * 0.5, distZ);
+        this.dummy.rotation.set(0, rng.range(0, Math.PI), 0);
+        this.dummy.scale.set(r, h, r);
+        this.dummy.updateMatrix();
+        coneInst.setMatrixAt(i, this.dummy.matrix);
+
+        this.dummy.position.set(distX, topY - 0.8, distZ);
+        this.dummy.scale.set(r * 0.45, 1.2, r * 0.45);
+        this.dummy.updateMatrix();
+        capInst.setMatrixAt(i, this.dummy.matrix);
+      }
+      coneInst.instanceMatrix.needsUpdate = true;
+      capInst.instanceMatrix.needsUpdate = true;
+      coneInst.computeBoundingSphere();
+      capInst.computeBoundingSphere();
+      this.rootGroup.add(coneInst, capInst);
+      return;
+    }
+
+    if (scenario === 'candy_sky') {
+      // Cheerful pastel candy pillars & giant floating lollipop spheres
+      const stickGeo = new THREE.CylinderGeometry(0.55, 0.65, 1, 12);
+      const stickMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.35,
+      });
+      const stickInst = new THREE.InstancedMesh(stickGeo, stickMat, monolithCount);
+      const candyGeo = new THREE.SphereGeometry(1, 18, 16);
+      const candyMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.25,
+        metalness: 0.05,
+      });
+      const candyInst = new THREE.InstancedMesh(candyGeo, candyMat, monolithCount);
+      const candyPalette = [0xf472b6, 0x34d399, 0xfbbf24, 0xa855f7, 0x38bdf8, 0xfb7185];
+      const cCol = new THREE.Color();
+
+      for (let i = 0; i < monolithCount; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const distX = side * rng.range(bridgeWidth * 2.7, 82);
+        const distZ = rng.range(25, -(bridgeLength + 45));
+        const h = rng.range(bridgeHeight * 0.85, bridgeHeight * 1.8);
+        const topY = rng.range(-bridgeHeight * 0.2, 20);
+        const radius = rng.range(2.6, 5.8);
+
+        this.dummy.position.set(distX, topY - h * 0.5, distZ);
+        this.dummy.rotation.set(0, 0, 0);
+        this.dummy.scale.set(1.1, h, 1.1);
+        this.dummy.updateMatrix();
+        stickInst.setMatrixAt(i, this.dummy.matrix);
+
+        this.dummy.position.set(distX, topY + radius * 0.65, distZ);
+        this.dummy.scale.set(radius, radius, radius);
+        this.dummy.updateMatrix();
+        candyInst.setMatrixAt(i, this.dummy.matrix);
+        cCol.setHex(candyPalette[i % candyPalette.length]);
+        candyInst.setColorAt(i, cCol);
+      }
+      stickInst.instanceMatrix.needsUpdate = true;
+      candyInst.instanceMatrix.needsUpdate = true;
+      if (candyInst.instanceColor) candyInst.instanceColor.needsUpdate = true;
+      stickInst.computeBoundingSphere();
+      candyInst.computeBoundingSphere();
+      this.rootGroup.add(stickInst, candyInst);
+      return;
+    }
+
+    if (scenario === 'space_galaxy') {
+      // Twinkling starfield + floating ringed planets in space
+      const starCount = 320;
+      const starGeo = new THREE.OctahedronGeometry(0.45, 0);
+      const starMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const starInst = new THREE.InstancedMesh(starGeo, starMat, starCount);
+      const starColors = [0xffffff, 0xbae6fd, 0xfef08a, 0xc4b5fd];
+      const sCol = new THREE.Color();
+      for (let i = 0; i < starCount; i++) {
+        const angle = rng.range(0, Math.PI * 2);
+        const rad = rng.range(48, 175);
+        this.dummy.position.set(
+          Math.cos(angle) * rad,
+          rng.range(-bridgeHeight * 0.7, 90),
+          rng.range(45, -(bridgeLength + 120))
+        );
+        const sc = rng.range(0.45, 1.45);
+        this.dummy.scale.set(sc, sc, sc);
+        this.dummy.updateMatrix();
+        starInst.setMatrixAt(i, this.dummy.matrix);
+        sCol.setHex(starColors[i % starColors.length]);
+        starInst.setColorAt(i, sCol);
+      }
+      starInst.instanceMatrix.needsUpdate = true;
+      if (starInst.instanceColor) starInst.instanceColor.needsUpdate = true;
+      this.rootGroup.add(starInst);
+
+      const planets = [
+        { x: -56, y: 18, z: -bridgeLength * 0.25, r: 9.5, color: 0x818cf8, ring: 0x38bdf8 },
+        { x: 64, y: 26, z: -bridgeLength * 0.55, r: 12.0, color: 0xf472b6, ring: 0xfde047 },
+        { x: -62, y: 10, z: -bridgeLength * 0.85, r: 8.2, color: 0x34d399, ring: 0xbae6fd },
+        { x: 48, y: -14, z: -bridgeLength * 0.15, r: 7.0, color: 0xfbbf24, ring: 0xfb7185 },
+      ];
+      planets.forEach((p) => {
+        const pGroup = new THREE.Group();
+        pGroup.position.set(p.x, p.y, p.z);
+        const sphere = new THREE.Mesh(
+          new THREE.SphereGeometry(p.r, 24, 20),
+          new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.55, metalness: 0.1 })
+        );
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(p.r * 1.65, p.r * 0.14, 10, 48),
+          new THREE.MeshStandardMaterial({
+            color: p.ring,
+            emissive: p.ring,
+            emissiveIntensity: 0.35,
+            roughness: 0.4,
+          })
+        );
+        ring.rotation.x = Math.PI * 0.38;
+        ring.rotation.y = 0.25;
+        pGroup.add(sphere, ring);
+        this.rootGroup.add(pGroup);
+      });
+      return;
+    }
+
+    // Default Cyber Abyss & Neon Arcade monoliths
+    const monolithGeo = new THREE.BoxGeometry(1, 1, 1);
+    const monolithMat = new THREE.MeshStandardMaterial({
+      color: palette.monolith,
+      metalness: 0.55,
+      roughness: 0.65,
+    });
+    const monolithInst = new THREE.InstancedMesh(monolithGeo, monolithMat, monolithCount);
+    const beaconSlitMat = new THREE.MeshStandardMaterial({
+      color: palette.beacon,
+      emissive: palette.beacon,
+      emissiveIntensity: scenario === 'neon_arcade' ? 0.95 : 0.45,
+      roughness: 0.35,
+    });
+    const slitInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.18, 0.6, 0.18),
+      beaconSlitMat,
+      monolithCount
+    );
+
+    for (let i = 0; i < monolithCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const distX = side * rng.range(bridgeWidth * 2.6, 85);
+      const distZ = rng.range(25, -(bridgeLength + 45));
+      const h = rng.range(bridgeHeight * 0.9, bridgeHeight * 2.1);
+      const w = rng.range(4.5, 14);
+      const d = rng.range(4.5, 14);
+      const topY = rng.range(-bridgeHeight * 0.22, 22);
+
+      this.dummy.position.set(distX, topY - h * 0.5, distZ);
+      this.dummy.rotation.set(0, rng.range(-0.35, 0.35), 0);
+      this.dummy.scale.set(w, h, d);
+      this.dummy.updateMatrix();
+      monolithInst.setMatrixAt(i, this.dummy.matrix);
+
+      this.dummy.position.set(distX, topY + 0.5, distZ);
+      this.dummy.scale.set(w * 0.72, scenario === 'neon_arcade' ? 1.1 : 0.4, d * 0.72);
+      this.dummy.updateMatrix();
+      slitInst.setMatrixAt(i, this.dummy.matrix);
+    }
+    monolithInst.instanceMatrix.needsUpdate = true;
+    slitInst.instanceMatrix.needsUpdate = true;
+    monolithInst.computeBoundingSphere();
+    slitInst.computeBoundingSphere();
+    this.rootGroup.add(monolithInst, slitInst);
   }
 
   private buildTrampoline(
@@ -486,7 +798,8 @@ export class BridgeGenerator {
     bridgeLength: number,
     bridgeHeight: number,
     darkSteelMat: THREE.MeshStandardMaterial,
-    brushedAlloyMat: THREE.MeshStandardMaterial
+    brushedAlloyMat: THREE.MeshStandardMaterial,
+    palette: ThemePalette
   ): void {
     const trampGroup = new THREE.Group();
     const trampZStart = 3.5;
@@ -515,18 +828,18 @@ export class BridgeGenerator {
     this.trampolineMatMesh.receiveShadow = true;
     trampGroup.add(this.trampolineMatMesh);
 
-    // Vibrant blue & orange safety pad perimeter cushions
+    // Vibrant scenario-themed safety pad perimeter cushions
     const padBlueMat = new THREE.MeshStandardMaterial({
-      color: 0x0284c7,
-      emissive: 0x0369a1,
-      emissiveIntensity: 0.18,
+      color: palette.trampPad1,
+      emissive: palette.trampPad1,
+      emissiveIntensity: 0.14,
       roughness: 0.55,
       metalness: 0.08,
     });
     const padAccentMat = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      emissive: 0xd97706,
-      emissiveIntensity: 0.18,
+      color: palette.trampPad2,
+      emissive: palette.trampPad2,
+      emissiveIntensity: 0.14,
       roughness: 0.52,
       metalness: 0.12,
     });
@@ -601,7 +914,7 @@ export class BridgeGenerator {
     trampGroup.add(legInst);
 
     // Subtle upward bounce illumination on trampoline surface
-    const trampLight = new THREE.PointLight(0x38bdf8, 1.8, trampLen * 0.9, 1.4);
+    const trampLight = new THREE.PointLight(palette.trampLight, 1.6, trampLen * 0.9, 1.4);
     trampLight.position.set(0, 6.5, 0);
     trampGroup.add(trampLight);
 
@@ -705,15 +1018,15 @@ export class BridgeGenerator {
     }
   }
 
-  private createDeckGridTexture(): THREE.CanvasTexture {
+  private createDeckGridTexture(bgHex = '#182234', gridStroke = 'rgba(56, 189, 248, 0.14)'): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 512;
     const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#182234';
+    ctx.fillStyle = bgHex;
     ctx.fillRect(0, 0, 512, 512);
 
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.strokeStyle = gridStroke;
     ctx.lineWidth = 2;
     const step = 64;
     for (let i = 0; i <= 512; i += step) {

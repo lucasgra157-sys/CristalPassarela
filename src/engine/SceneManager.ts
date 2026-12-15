@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { ScenarioTheme } from './types';
 
 export function detectSoftwareWebGL(): boolean {
   try {
@@ -105,6 +106,82 @@ export class SceneManager {
     this.rimLight = new THREE.DirectionalLight(0x38bdf8, 0.72);
     this.rimLight.position.set(-28, 22, -45);
     this.scene.add(this.rimLight);
+  }
+
+  public applyScenarioTheme(theme: ScenarioTheme): void {
+    switch (theme) {
+      case 'candy_sky': {
+        this.scene.background = new THREE.Color(0x7dd3fc);
+        this.scene.fog = new THREE.FogExp2(0xbae6fd, 0.0046);
+        this.hemiLight.color.setHex(0xffffff);
+        this.hemiLight.groundColor.setHex(0xf9a8d4);
+        this.hemiLight.intensity = 0.82;
+        this.keyLight.color.setHex(0xfffbeb);
+        this.keyLight.intensity = 1.18;
+        this.rimLight.color.setHex(0xf472b6);
+        this.rimLight.intensity = 0.65;
+        this.scene.environmentIntensity = 0.34;
+        this.renderer.toneMappingExposure = 0.88;
+        break;
+      }
+      case 'lava_volcano': {
+        this.scene.background = new THREE.Color(0x1a0805);
+        this.scene.fog = new THREE.FogExp2(0x280c06, 0.0068);
+        this.hemiLight.color.setHex(0xfdba74);
+        this.hemiLight.groundColor.setHex(0x991b1b);
+        this.hemiLight.intensity = 0.68;
+        this.keyLight.color.setHex(0xffedd5);
+        this.keyLight.intensity = 1.28;
+        this.rimLight.color.setHex(0xf97316);
+        this.rimLight.intensity = 0.85;
+        this.scene.environmentIntensity = 0.36;
+        this.renderer.toneMappingExposure = 0.92;
+        break;
+      }
+      case 'neon_arcade': {
+        this.scene.background = new THREE.Color(0x0c061d);
+        this.scene.fog = new THREE.FogExp2(0x13092b, 0.0062);
+        this.hemiLight.color.setHex(0xe879f9);
+        this.hemiLight.groundColor.setHex(0x1e1b4b);
+        this.hemiLight.intensity = 0.66;
+        this.keyLight.color.setHex(0xf5f3ff);
+        this.keyLight.intensity = 1.25;
+        this.rimLight.color.setHex(0x22d3ee);
+        this.rimLight.intensity = 0.85;
+        this.scene.environmentIntensity = 0.38;
+        this.renderer.toneMappingExposure = 0.92;
+        break;
+      }
+      case 'space_galaxy': {
+        this.scene.background = new THREE.Color(0x030712);
+        this.scene.fog = new THREE.FogExp2(0x050a18, 0.0042);
+        this.hemiLight.color.setHex(0xa5b4fc);
+        this.hemiLight.groundColor.setHex(0x0f172a);
+        this.hemiLight.intensity = 0.62;
+        this.keyLight.color.setHex(0xf8fafc);
+        this.keyLight.intensity = 1.32;
+        this.rimLight.color.setHex(0x818cf8);
+        this.rimLight.intensity = 0.78;
+        this.scene.environmentIntensity = 0.4;
+        this.renderer.toneMappingExposure = 0.92;
+        break;
+      }
+      case 'cyber_abyss':
+      default: {
+        this.scene.background = new THREE.Color(0x070d1a);
+        this.scene.fog = new THREE.FogExp2(0x070d1a, 0.0062);
+        this.hemiLight.color.setHex(0x7dd3fc);
+        this.hemiLight.groundColor.setHex(0x0f172a);
+        this.hemiLight.intensity = 0.62;
+        this.keyLight.color.setHex(0xfff1db);
+        this.keyLight.intensity = 1.35;
+        this.rimLight.color.setHex(0x38bdf8);
+        this.rimLight.intensity = 0.72;
+        this.scene.environmentIntensity = 0.42;
+        this.renderer.toneMappingExposure = 0.92;
+        break;
+      }
+    }
   }
 
   public setContextCallbacks(onLost?: () => void, onRestored?: () => void): void {
