@@ -116,12 +116,21 @@ const THEME_BILLBOARD_STYLE: Record<
 export class BillboardManager {
   private scene: THREE.Scene;
   private rootGroup: THREE.Group;
-  private canvas: HTMLCanvasElement;
-  private ctx: CanvasRenderingContext2D;
-  private texture: THREE.CanvasTexture;
+  private mainCanvas: HTMLCanvasElement;
+  private mainCtx: CanvasRenderingContext2D;
+  private mainTexture: THREE.CanvasTexture;
+  private miniCanvas: HTMLCanvasElement;
+  private miniCtx: CanvasRenderingContext2D;
+  private miniTexture: THREE.CanvasTexture;
   private frameMat: THREE.MeshStandardMaterial | null = null;
+  private customImages: string[] = [];
+  private imageCache = new Map<
+    string,
+    { img: HTMLImageElement; loaded: boolean; ready: Promise<void> }
+  >();
 
-  private lastSignature = '';
+  private lastMainSig = '';
+  private lastMiniSig = '';
 
   constructor(scene: THREE.Scene, maxAnisotropy = 4) {
     this.scene = scene;
@@ -129,30 +138,47 @@ export class BillboardManager {
     this.rootGroup.name = 'GiantBillboardOutdoor';
     this.scene.add(this.rootGroup);
 
-    this.canvas = document.createElement('canvas');
-    this.canvas.width = 1024;
-    this.canvas.height = 512;
-    this.ctx = this.canvas.getContext('2d')!;
+    this.mainCanvas = document.createElement('canvas');
+    this.mainCanvas.width = 1024;
+    this.mainCanvas.height = 512;
+    this.mainCtx = this.mainCanvas.getContext('2d')!;
 
-    this.texture = new THREE.CanvasTexture(this.canvas);
-    this.texture.colorSpace = THREE.SRGBColorSpace;
-    this.texture.anisotropy = maxAnisotropy;
+    this.mainTexture = new THREE.CanvasTexture(this.mainCanvas);
+    this.mainTexture.colorSpace = THREE.SRGBColorSpace;
+    this.mainTexture.anisotropy = maxAnisotropy;
+
+    this.miniCanvas = document.createElement('canvas');
+    this.miniCanvas.width = 1024;
+    this.miniCanvas.height = 256;
+    this.miniCtx = this.miniCanvas.getContext('2d')!;
+
+    this.miniTexture = new THREE.CanvasTexture(this.miniCanvas);
+    this.miniTexture.colorSpace = THREE.SRGBColorSpace;
+    this.miniTexture.anisotropy = maxAnisotropy;
   }
 
   public build(finishZ: number, bridgeHeight: number, scenario: ScenarioTheme): void {
     this.clear();
-    this.lastSignature = '';
+    this.lastMainSig = '';
+    this.lastMiniSig = '';
 
     const style = THEME_BILLBOARD_STYLE[scenario] ?? THEME_BILLBOARD_STYLE.kpop;
     const zPos = finishZ - 14.5;
-    const boardY = 12.2;
+
+    // 1. GIANT MAIN OUTDOOR (Full-image display)
+    const boardY = 18.8;
     const boardW = 28;
     const boardH = 14;
+
+    // 2. MINI OUTDOOR BELOW MAIN OUTDOOR (Live stats: Restam X + Na Ponte)
+    const miniY = 9.3;
+    const miniW = 22;
+    const miniH = 4.2;
 
     const holder = new THREE.Group();
     holder.position.set(0, 0, zPos);
 
-    // Steel structural pylons descending into the abyss
+    // Steel structural pylons descending into the abyss supporting both boards
     const steelMat = new THREE.MeshStandardMaterial({
       color: 0x1e293b,
       metalness: 0.85,
@@ -160,13 +186,13 @@ export class BillboardManager {
     });
     const legH = boardY + bridgeHeight * 0.7;
     const legGeo = new THREE.BoxGeometry(1.1, legH, 1.1);
-    [-9.5, 9.5].forEach((lx) => {
+    [-8.5, 8.5].forEach((lx) => {
       const leg = new THREE.Mesh(legGeo, steelMat);
       leg.position.set(lx, boardY - legH * 0.5, -0.7);
       holder.add(leg);
     });
 
-    // Backing cabinet
+    // Main Outdoor Cabinet + Frame + Screen
     const backBox = new THREE.Mesh(
       new THREE.BoxGeometry(boardW + 1.2, boardH + 1.2, 1.1),
       steelMat
@@ -174,7 +200,6 @@ export class BillboardManager {
     backBox.position.set(0, boardY, -0.65);
     holder.add(backBox);
 
-    // Luminous border frame
     this.frameMat = new THREE.MeshStandardMaterial({
       color: style.frameHex,
       emissive: style.frameHex,
@@ -188,9 +213,8 @@ export class BillboardManager {
     botBar.position.set(0, boardY - boardH * 0.5 - 0.45, -0.5);
     holder.add(topBar, botBar);
 
-    // Front screen mesh
     const screenMat = new THREE.MeshBasicMaterial({
-      map: this.texture,
+      map: this.mainTexture,
       toneMapped: false,
     });
     const screenMesh = new THREE.Mesh(
@@ -200,7 +224,77 @@ export class BillboardManager {
     screenMesh.position.set(0, boardY, 0.02);
     holder.add(screenMesh);
 
+    // Mini Outdoor Cabinet + Frame + Screen (Directly below the giant outdoor)
+    const miniBackBox = new THREE.Mesh(
+      new THREE.BoxGeometry(miniW + 0.9, miniH + 0.8, 0.95),
+      steelMat
+    );
+    miniBackBox.position.set(0, miniY, -0.55);
+    holder.add(miniBackBox);
+
+    const miniTopBar = new THREE.Mesh(
+      new THREE.BoxGeometry(miniW + 1.1, 0.26, 1.1),
+      this.frameMat
+    );
+    miniTopBar.position.set(0, miniY + miniH * 0.5 + 0.26, -0.45);
+    const miniBotBar = new THREE.Mesh(
+      new THREE.BoxGeometry(miniW + 1.1, 0.26, 1.1),
+      this.frameMat
+    );
+    miniBotBar.position.set(0, miniY - miniH * 0.5 - 0.26, -0.45);
+    holder.add(miniTopBar, miniBotBar);
+
+    const miniScreenMat = new THREE.MeshBasicMaterial({
+      map: this.miniTexture,
+      toneMapped: false,
+    });
+    const miniScreenMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(miniW, miniH),
+      miniScreenMat
+    );
+    miniScreenMesh.position.set(0, miniY, 0.04);
+    holder.add(miniScreenMesh);
+
     this.rootGroup.add(holder);
+  }
+
+  public setCustomImages(urls: string[]): void {
+    this.customImages = urls ?? [];
+    const activeSet = new Set(this.customImages);
+    for (const key of Array.from(this.imageCache.keys())) {
+      if (!activeSet.has(key)) {
+        this.imageCache.delete(key);
+      }
+    }
+
+    for (const url of this.customImages) {
+      if (this.imageCache.has(url)) continue;
+      const img = new Image();
+      const entry = {
+        img,
+        loaded: false,
+        ready: Promise.resolve(),
+      };
+      entry.ready = new Promise<void>((resolve) => {
+        img.onload = () => {
+          entry.loaded = true;
+          this.lastMainSig = '';
+          resolve();
+        };
+        img.onerror = () => resolve();
+      });
+      img.src = url;
+      if (img.complete && img.naturalWidth > 0) {
+        entry.loaded = true;
+      }
+      this.imageCache.set(url, entry);
+    }
+    this.lastMainSig = '';
+  }
+
+  public async waitForAssetsReady(): Promise<void> {
+    const promises = Array.from(this.imageCache.values()).map((e) => e.ready);
+    await Promise.all(promises);
   }
 
   public update(
@@ -210,39 +304,86 @@ export class BillboardManager {
     activeNumber: string,
     winner: CompetitorRecord | null
   ): void {
-    const slideIndex = Math.floor(elapsed / 4.2) % 3;
-    const sig = `${scenario}|${slideIndex}|${remainingCount}|${activeNumber}|${
-      winner?.id ?? 0
-    }`;
-    if (sig === this.lastSignature) return;
-    this.lastSignature = sig;
+    const customCount = this.customImages.length;
+    const slideCount = customCount > 0 ? customCount : 3;
+    const slideIndex = Math.floor(elapsed / 4.2) % slideCount;
+    const customUrl = customCount > 0 ? this.customImages[slideIndex] : '';
+    const loadedState = customUrl ? (this.imageCache.get(customUrl)?.loaded ? 1 : 0) : 0;
 
-    this.redrawCanvas(scenario, slideIndex, remainingCount, activeNumber, winner);
-    this.texture.needsUpdate = true;
+    const mainSig = `${scenario}|${slideIndex}|${customCount}|${loadedState}|${customUrl.slice(
+      0,
+      24
+    )}`;
+    if (mainSig !== this.lastMainSig) {
+      this.lastMainSig = mainSig;
+      this.redrawMainBillboard(scenario, slideIndex);
+      this.mainTexture.needsUpdate = true;
+    }
+
+    const miniSig = `${scenario}|${remainingCount}|${activeNumber}|${winner?.id ?? 0}`;
+    if (miniSig !== this.lastMiniSig) {
+      this.lastMiniSig = miniSig;
+      this.redrawMiniBillboard(scenario, remainingCount, activeNumber, winner);
+      this.miniTexture.needsUpdate = true;
+    }
   }
 
-  private redrawCanvas(
-    scenario: ScenarioTheme,
-    slideIndex: number,
-    remainingCount: number,
-    activeNumber: string,
-    winner: CompetitorRecord | null
-  ): void {
-    const ctx = this.ctx;
+  private redrawMainBillboard(scenario: ScenarioTheme, slideIndex: number): void {
+    const ctx = this.mainCtx;
     const w = 1024;
     const h = 512;
     const style = THEME_BILLBOARD_STYLE[scenario] ?? THEME_BILLBOARD_STYLE.kpop;
 
-    // Background gradient
+    const hasCustom = this.customImages.length > 0;
+    const customUrl = hasCustom
+      ? this.customImages[slideIndex % this.customImages.length]
+      : null;
+    const cachedEntry = customUrl ? this.imageCache.get(customUrl) : null;
+
+    if (cachedEntry && cachedEntry.loaded && cachedEntry.img.naturalWidth > 0) {
+      const img = cachedEntry.img;
+      // Blurred full-bleed ambient fill behind + crisp full image ("imagem inteira") centered
+      ctx.save();
+      ctx.fillStyle = '#090d1a';
+      ctx.fillRect(0, 0, w, h);
+
+      const coverScale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      const cw = img.naturalWidth * coverScale;
+      const ch = img.naturalHeight * coverScale;
+      ctx.globalAlpha = 0.35;
+      ctx.filter = 'blur(18px)';
+      ctx.drawImage(img, (w - cw) * 0.5, (h - ch) * 0.5, cw, ch);
+      ctx.restore();
+
+      const containScale = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+      const dw = img.naturalWidth * containScale;
+      const dh = img.naturalHeight * containScale;
+      ctx.drawImage(img, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+
+      // Subtle slide dots at bottom center if multiple custom images
+      if (this.customImages.length > 1) {
+        const totalDots = Math.min(10, this.customImages.length);
+        const activeDot = slideIndex % totalDots;
+        const startX = w * 0.5 - ((totalDots - 1) * 28) * 0.5;
+        for (let i = 0; i < totalDots; i++) {
+          ctx.beginPath();
+          ctx.arc(startX + i * 28, h - 22, i === activeDot ? 9 : 6, 0, Math.PI * 2);
+          ctx.fillStyle = i === activeDot ? '#fde047' : 'rgba(255,255,255,0.55)';
+          ctx.fill();
+        }
+      }
+      return;
+    }
+
+    // Default full-billboard themed visual
     const bg = ctx.createLinearGradient(0, 0, w, h);
     bg.addColorStop(0, style.bg1);
     bg.addColorStop(1, style.bg2);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Decorative diagonal subtle stripes
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
     for (let x = -200; x < w + 200; x += 90) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -254,69 +395,78 @@ export class BillboardManager {
     }
     ctx.restore();
 
-    // Left illustration zone
-    this.drawThemeSlideArt(ctx, scenario, slideIndex, 240, 265, style.accent);
+    this.drawThemeSlideArt(ctx, scenario, slideIndex % 3, w * 0.5, 215, style.accent);
 
-    // Right live scoreboard & counter zone
-    const rx = 710;
-
-    // Theme tag pill
-    drawRoundedRect(ctx, rx - 210, 44, 420, 56, 28);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    drawRoundedRect(ctx, w * 0.5 - 320, h - 98, 640, 68, 34);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
     ctx.fill();
     ctx.lineWidth = 4;
     ctx.strokeStyle = style.accent;
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 28px Outfit, sans-serif';
+    ctx.font = '900 34px Outfit, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      `${SCENARIO_LABELS[scenario].toUpperCase()}  •  ${style.slides[slideIndex]}`,
-      rx,
-      74
+      `${SCENARIO_LABELS[scenario].toUpperCase()}  •  ${style.slides[slideIndex % 3]}`,
+      w * 0.5,
+      h - 64
     );
+  }
 
-    // BIG LIVE COUNTER ("Restam X!")
+  private redrawMiniBillboard(
+    scenario: ScenarioTheme,
+    remainingCount: number,
+    activeNumber: string,
+    winner: CompetitorRecord | null
+  ): void {
+    const ctx = this.miniCtx;
+    const w = 1024;
+    const h = 256;
+    const style = THEME_BILLBOARD_STYLE[scenario] ?? THEME_BILLBOARD_STYLE.kpop;
+
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#090f1f');
+    bg.addColorStop(1, style.bg1);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Left panel: Remaining count ("RESTAM X!") or Winner
     const counterText = winner
       ? `VENCEDOR #${winner.numberLabel}!`
       : remainingCount === 1
       ? 'RESTA 1!'
       : `RESTAM ${remainingCount}!`;
 
-    drawRoundedRect(ctx, rx - 255, 130, 510, 168, 34);
+    drawRoundedRect(ctx, 28, 26, 480, 204, 30);
     ctx.fillStyle = winner ? '#fbbf24' : '#0f172a';
     ctx.fill();
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 7;
     ctx.strokeStyle = winner ? '#ffffff' : style.accent;
     ctx.stroke();
 
     ctx.fillStyle = winner ? '#0f172a' : '#ffffff';
-    ctx.font = `900 ${winner ? 58 : 82}px Outfit, sans-serif`;
-    ctx.fillText(counterText, rx, 218);
+    ctx.font = `900 ${winner ? 56 : 78}px Outfit, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(counterText, 268, 130);
 
-    // Active runner indicator
-    drawRoundedRect(ctx, rx - 210, 326, 420, 82, 24);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    // Right panel: Active runner ("NA PONTE: #XX")
+    drawRoundedRect(ctx, 532, 26, 464, 204, 30);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
     ctx.fill();
-    ctx.fillStyle = '#fef08a';
-    ctx.font = '800 34px Outfit, sans-serif';
-    ctx.fillText(
-      winner
-        ? 'DESAFIO CONCLUÍDO!'
-        : `NA PONTE AGORA: #${activeNumber}`,
-      rx,
-      369
-    );
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.stroke();
 
-    // Slide progress dots at bottom
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.arc(rx - 36 + i * 36, 454, i === slideIndex ? 11 : 7, 0, Math.PI * 2);
-      ctx.fillStyle = i === slideIndex ? '#fde047' : 'rgba(255,255,255,0.35)';
-      ctx.fill();
-    }
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '800 32px Outfit, sans-serif';
+    ctx.fillText(winner ? 'DESAFIO CONCLUÍDO' : 'NA PONTE AGORA', 764, 82);
+
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 76px Outfit, sans-serif';
+    ctx.fillText(winner ? 'PARABÉNS!' : `#${activeNumber}`, 764, 162);
   }
 
   private drawThemeSlideArt(
@@ -723,7 +873,8 @@ export class BillboardManager {
 
   public dispose(): void {
     this.clear();
-    this.texture.dispose();
+    this.mainTexture.dispose();
+    this.miniTexture.dispose();
     this.scene.remove(this.rootGroup);
   }
 }

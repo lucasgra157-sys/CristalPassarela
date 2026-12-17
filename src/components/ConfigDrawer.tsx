@@ -83,6 +83,35 @@ async function resizeImageFileToDataUrl(file: File): Promise<string> {
   });
 }
 
+async function resizeBillboardImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1280;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.onerror = () => reject(new Error('Falha ao carregar imagem'));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('Falha ao ler arquivo'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export const ConfigDrawer: React.FC<ConfigDrawerProps> = ({
   open,
   config,
@@ -94,6 +123,7 @@ export const ConfigDrawer: React.FC<ConfigDrawerProps> = ({
   onPreviewEnding,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const billboardInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
 
@@ -118,6 +148,30 @@ export const ConfigDrawer: React.FC<ConfigDrawerProps> = ({
   const handleRemovePlatformImage = (idx: number) => {
     onUpdateConfig({
       platformImages: config.platformImages.filter((_, i) => i !== idx),
+    });
+  };
+
+  const handleBillboardFilesSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const encoded = await Promise.all(
+      files.map((f) => resizeBillboardImageToDataUrl(f).catch(() => null))
+    );
+    const valid = encoded.filter((x): x is string => Boolean(x));
+    if (valid.length > 0) {
+      onUpdateConfig({
+        billboardImages: [...config.billboardImages, ...valid],
+      });
+    }
+  };
+
+  const handleRemoveBillboardImage = (idx: number) => {
+    onUpdateConfig({
+      billboardImages: config.billboardImages.filter((_, i) => i !== idx),
     });
   };
 
@@ -355,6 +409,78 @@ export const ConfigDrawer: React.FC<ConfigDrawerProps> = ({
                     <button
                       onClick={() => handleRemovePlatformImage(idx)}
                       title="Remover imagem"
+                      className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded bg-rose-600/90 text-white opacity-85 hover:opacity-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <hr className="border-slate-800" />
+
+          {/* IMAGENS DO OUTDOOR GIGANTE */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold tracking-wide text-sky-400">
+                Imagens do Outdoor Gigante
+              </h3>
+              {config.billboardImages.length > 0 && (
+                <button
+                  onClick={() => onUpdateConfig({ billboardImages: [] })}
+                  className="flex items-center gap-1 text-[11px] font-medium text-rose-300 hover:text-rose-200"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  <span>Limpar todas</span>
+                </button>
+              )}
+            </div>
+
+            <input
+              ref={billboardInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleBillboardFilesSelected}
+              className="hidden"
+            />
+
+            <button
+              onClick={() => billboardInputRef.current?.click()}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-fuchsia-500/60 bg-fuchsia-500/10 px-3 py-2.5 text-xs font-semibold text-fuchsia-200 hover:bg-fuchsia-500/20 transition-colors"
+            >
+              <ImagePlus className="h-4 w-4" />
+              <span>Importar Imagens para o Outdoor</span>
+            </button>
+
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              {config.billboardImages.length === 0
+                ? 'Nenhuma imagem importada (usando ilustrações automáticas do tema).'
+                : config.billboardImages.length === 1
+                ? '1 imagem importada: exibida no outdoor junto com o contador "Restam X!".'
+                : `${config.billboardImages.length} imagens importadas: o outdoor alterna entre elas automaticamente durante a partida.`}
+            </p>
+
+            {config.billboardImages.length > 0 && (
+              <div className="grid grid-cols-4 gap-2 pt-1">
+                {config.billboardImages.map((src, idx) => (
+                  <div
+                    key={`bb-${idx}-${src.slice(0, 24)}`}
+                    className="group relative aspect-square overflow-hidden rounded-lg border border-slate-700 bg-slate-900"
+                  >
+                    <img
+                      src={src}
+                      alt={`Outdoor ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="absolute bottom-1 left-1 rounded bg-slate-950/80 px-1 text-[10px] font-mono-num font-bold text-white">
+                      #{idx + 1}
+                    </span>
+                    <button
+                      onClick={() => handleRemoveBillboardImage(idx)}
+                      title="Remover imagem do outdoor"
                       className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded bg-rose-600/90 text-white opacity-85 hover:opacity-100"
                     >
                       <X className="h-3 w-3" />

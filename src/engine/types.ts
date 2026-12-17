@@ -154,6 +154,7 @@ export interface SimulationConfig {
   scenario: ScenarioTheme;
   platformImages: string[];
   platformImageMode: PlatformImageMode;
+  billboardImages: string[];
 }
 
 export interface AudioSettings {
@@ -214,6 +215,7 @@ export const DEFAULT_CONFIG: SimulationConfig = {
   scenario: 'kpop',
   platformImages: [],
   platformImageMode: 'per_pair',
+  billboardImages: [],
 };
 
 export const PERSONALITY_LABELS: Record<AIPersonality, string> = {

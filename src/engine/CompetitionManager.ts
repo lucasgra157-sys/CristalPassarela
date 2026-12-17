@@ -140,7 +140,10 @@ export class CompetitionManager {
   }
 
   public async waitForAssetsReady(): Promise<void> {
-    await this.platformMgr.waitForAssetsReady();
+    await Promise.all([
+      this.platformMgr.waitForAssetsReady(),
+      this.billboardMgr.waitForAssetsReady(),
+    ]);
   }
 
   public getConfig(): SimulationConfig {
@@ -187,6 +190,10 @@ export class CompetitionManager {
       prev.platformImageMode !== next.platformImageMode
     ) {
       this.platformMgr.updateTileImages(next);
+    }
+
+    if (prev.billboardImages !== next.billboardImages) {
+      this.billboardMgr.setCustomImages(next.billboardImages);
     }
 
     for (const c of this.competitors) {
@@ -321,6 +328,7 @@ export class CompetitionManager {
       this.config.seed,
       remainingNumbers
     );
+    this.billboardMgr.setCustomImages(this.config.billboardImages);
     this.billboardMgr.update(
       this.totalElapsed,
       this.config.scenario,
