@@ -1,16 +1,20 @@
 import * as THREE from 'three';
 import { AnimationManager } from './AnimationManager';
+import { AudienceManager } from './AudienceManager';
 import { AudioManager } from './AudioManager';
+import { BillboardManager } from './BillboardManager';
 import { BridgeGenerator } from './BridgeGenerator';
 import { CameraManager } from './CameraManager';
 import { CharacterAI } from './CharacterAI';
-import { CharacterManager, CharacterRig } from './CharacterManager';
+import { CharacterManager } from './CharacterManager';
 import { CollectiveMemory } from './CollectiveMemory';
 import { ParticleManager } from './ParticleManager';
 import { PhysicsManager } from './PhysicsManager';
 import { PlatformManager, PlatformTile } from './PlatformManager';
 import {
   COMPETITOR_PALETTE,
+  CharacterModelType,
+  CharacterOutfitType,
   CompetitorRecord,
   DEFAULT_CONFIG,
   ScenarioTheme,
@@ -32,14 +36,36 @@ type RunnerPhase =
   | 'ending'
   | 'between_delay';
 
+const ALL_MODELS: CharacterModelType[] = [
+  'menina_tranca',
+  'menino_bone',
+  'robozinho',
+  'gatinha',
+  'ursinho',
+  'alienigena',
+  'sereia',
+  'pirata',
+];
+
+const ALL_OUTFITS: CharacterOutfitType[] = [
+  'pijama',
+  'natal',
+  'praia',
+  'astronauta',
+  'heroi',
+  'festa',
+];
+
 export class CompetitionManager {
   private config: SimulationConfig;
   private rng: SeededRNG;
 
   private bridgeGen: BridgeGenerator;
+  private billboardMgr: BillboardManager;
   private platformMgr: PlatformManager;
   private charMgr: CharacterManager;
   private animMgr: AnimationManager;
+  private audienceMgr: AudienceManager;
   private memory: CollectiveMemory;
   private physicsMgr: PhysicsManager;
   private particleMgr: ParticleManager;
@@ -47,6 +73,7 @@ export class CompetitionManager {
   private audioMgr: AudioManager;
 
   private competitors: CompetitorRecord[] = [];
+  private usedNumbers = new Set<number>();
   private round = 1;
   private attemptNumber = 0;
   private activeIdx = -1;
@@ -94,9 +121,16 @@ export class CompetitionManager {
     this.onScenarioChange = onScenarioChange;
 
     this.bridgeGen = new BridgeGenerator(scene, maxAnisotropy);
+    this.billboardMgr = new BillboardManager(scene, maxAnisotropy);
     this.platformMgr = new PlatformManager(scene, isSoftwareGl, maxAnisotropy);
     this.charMgr = new CharacterManager(scene, maxAnisotropy);
     this.animMgr = new AnimationManager();
+    this.audienceMgr = new AudienceManager(
+      scene,
+      this.charMgr,
+      this.animMgr,
+      maxAnisotropy
+    );
     this.memory = new CollectiveMemory();
     this.physicsMgr = new PhysicsManager(scene, isSoftwareGl);
     this.particleMgr = new ParticleManager(scene);
@@ -144,7 +178,6 @@ export class CompetitionManager {
       prev.intelligenceMode !== next.intelligenceMode;
 
     if (geometryChanged || rosterChanged) {
-      // Rebuild keeping same seed if only speed/times didn't trigger, or clean restart
       this.startCompetition(geometryChanged, !geometryChanged);
       return;
     }
@@ -156,7 +189,6 @@ export class CompetitionManager {
       this.platformMgr.updateTileImages(next);
     }
 
-    // Live-update AI timing parameters for waiting/future competitors
     for (const c of this.competitors) {
       c.aiParams = CharacterAI.buildAIParams(
         c.personality,
@@ -178,24 +210,46 @@ export class CompetitionManager {
     this.startCompetition(true, false);
   }
 
-  private startCompetition(rebuildBridge: boolean, reuseSequence: boolean): void {
-    this.rng = new SeededRNG(this.config.seed);
-    this.physicsMgr.clear();
-    this.particleMgr.clear();
-    this.bridgeGen.setVictoryBoost(false);
-
-    if (rebuildBridge) {
-      this.onScenarioChange?.(this.config.scenario);
-      this.bridgeGen.build(this.config);
+  private generateRandomUniqueNumbers(count: number): string[] {
+    // Pool 1..99 shuffled deterministically so numbers are never in boring sequence
+    const available: number[] = [];
+    for (let n = 1; n <= 99; n++) {
+      if (!this.usedNumbers.has(n)) available.push(n);
     }
-    this.platformMgr.generateCourse(this.config, reuseSequence);
-    this.memory.reset(this.config.steps);
+    if (available.length < count) {
+      this.usedNumbers.clear();
+      available.length = 0;
+      for (let n = 1; n <= Math.max(99, count + 20); n++) {
+        available.push(n);
+      }
+    }
 
-    this.competitors = [];
-    for (let i = 0; i < this.config.competitorCount; i++) {
-      const palette = COMPETITOR_PALETTE[i % COMPETITOR_PALETTE.length];
+    // Fisher-Yates shuffle
+    for (let i = available.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng.next() * (i + 1));
+      const tmp = available[i];
+      available[i] = available[j];
+      available[j] = tmp;
+    }
+
+    const picked = available.slice(0, count);
+    picked.forEach((n) => this.usedNumbers.add(n));
+    return picked.map((n) => String(n).padStart(2, '0'));
+  }
+
+  private buildWaveCompetitors(count: number, idOffset: number): CompetitorRecord[] {
+    const numbers = this.generateRandomUniqueNumbers(count);
+    const wave: CompetitorRecord[] = [];
+    for (let i = 0; i < count; i++) {
+      const idxNum = idOffset + i;
+      const palette =
+        COMPETITOR_PALETTE[
+          Math.floor(this.rng.next() * COMPETITOR_PALETTE.length)
+        ];
+      const model = ALL_MODELS[Math.floor(this.rng.next() * ALL_MODELS.length)];
+      const outfit = ALL_OUTFITS[Math.floor(this.rng.next() * ALL_OUTFITS.length)];
       const personality = CharacterAI.assignPersonality(
-        i,
+        idxNum,
         this.config.intelligenceMode,
         this.rng
       );
@@ -205,20 +259,51 @@ export class CompetitionManager {
         this.config.suspenseTime,
         this.config.walkTime
       );
-      this.competitors.push({
-        id: i + 1,
-        numberLabel: String(i + 1).padStart(2, '0'),
+      wave.push({
+        id: idxNum + 1,
+        numberLabel: numbers[i],
         colorHex: palette.suit,
         accentHex: palette.accent,
+        model,
+        outfit,
         personality,
         aiParams,
         state: 'waiting',
         currentStep: -1,
         furthestStep: -1,
         choices: [],
-        fallStyle: i % 4,
+        fallStyle: idxNum % 4,
       });
     }
+    return wave;
+  }
+
+  private getRemainingCompetitors(): CompetitorRecord[] {
+    return this.competitors.filter(
+      (c) => c.state !== 'eliminated' && c.state !== 'audience'
+    );
+  }
+
+  private startCompetition(rebuildBridge: boolean, reuseSequence: boolean): void {
+    this.rng = new SeededRNG(this.config.seed);
+    this.usedNumbers.clear();
+    this.physicsMgr.clear();
+    this.particleMgr.clear();
+    this.bridgeGen.setVictoryBoost(false);
+
+    if (rebuildBridge) {
+      this.onScenarioChange?.(this.config.scenario);
+      this.bridgeGen.build(this.config);
+      this.billboardMgr.build(
+        this.bridgeGen.getFinishZ(),
+        this.config.bridgeHeight,
+        this.config.scenario
+      );
+    }
+    this.platformMgr.generateCourse(this.config, reuseSequence);
+    this.memory.reset(this.config.steps);
+
+    this.competitors = this.buildWaveCompetitors(this.config.competitorCount, 0);
 
     this.attemptNumber = 0;
     this.activeIdx = -1;
@@ -227,6 +312,23 @@ export class CompetitionManager {
     this.activeTile = null;
     this.introJinglePlayed = false;
     this.charMgr.syncRoster(this.competitors, null);
+
+    const remainingNumbers = this.competitors.map((c) => c.numberLabel);
+    this.audienceMgr.build(
+      this.bridgeGen.getTrampolineY(),
+      this.bridgeGen.getStandMetrics(),
+      this.bridgeGen.getFinishZ(),
+      this.config.seed,
+      remainingNumbers
+    );
+    this.billboardMgr.update(
+      this.totalElapsed,
+      this.config.scenario,
+      remainingNumbers.length,
+      remainingNumbers[0] ?? '--',
+      null
+    );
+
     this.setCallout('QUEM VAI CONSEGUIR?', 'neutral');
 
     if (this.config.enableIntro) {
@@ -253,36 +355,11 @@ export class CompetitionManager {
   private beginNextCompetitor(): void {
     let nextIdx = this.competitors.findIndex((c) => c.state === 'waiting');
     if (nextIdx === -1) {
-      // Infinite attempts until a winner crosses! Spawn a fresh wave keeping same bridge & collective memory
-      const startNum = this.competitors.length;
-      for (let i = 0; i < this.config.competitorCount; i++) {
-        const idxNum = startNum + i;
-        const palette = COMPETITOR_PALETTE[idxNum % COMPETITOR_PALETTE.length];
-        const personality = CharacterAI.assignPersonality(
-          idxNum,
-          this.config.intelligenceMode,
-          this.rng
-        );
-        const aiParams = CharacterAI.buildAIParams(
-          personality,
-          this.config.difficulty,
-          this.config.suspenseTime,
-          this.config.walkTime
-        );
-        this.competitors.push({
-          id: idxNum + 1,
-          numberLabel: String(idxNum + 1).padStart(2, '0'),
-          colorHex: palette.suit,
-          accentHex: palette.accent,
-          personality,
-          aiParams,
-          state: 'waiting',
-          currentStep: -1,
-          furthestStep: -1,
-          choices: [],
-          fallStyle: idxNum % 4,
-        });
-      }
+      const wave = this.buildWaveCompetitors(
+        this.config.competitorCount,
+        this.competitors.length
+      );
+      this.competitors.push(...wave);
       nextIdx = this.competitors.findIndex((c) => c.state === 'waiting');
     }
 
@@ -307,8 +384,8 @@ export class CompetitionManager {
 
     this.setCallout(
       this.attemptNumber === 1
-        ? `COMPETIDOR ${comp.numberLabel} NA PONTE!`
-        : 'PRÓXIMO COMPETIDOR!',
+        ? `COMPETIDOR #${comp.numberLabel} NA PONTE!`
+        : `PRÓXIMO: #${comp.numberLabel}!`,
       'neutral'
     );
   }
@@ -339,7 +416,6 @@ export class CompetitionManager {
       ? visualDt
       : visualDt * this.config.speedMultiplier;
 
-    // Always gently animate background clouds/portal & cameras even when paused
     this.totalElapsed += this.paused ? visualDt * 0.25 : dt;
     this.bridgeGen.update(this.totalElapsed, this.paused ? 0 : dt);
     this.platformMgr.update(this.paused ? 0 : dt, this.totalElapsed);
@@ -351,6 +427,25 @@ export class CompetitionManager {
     }
 
     const active = this.getActiveCompetitor();
+    const remaining = this.getRemainingCompetitors();
+    const remainingNumbers = remaining.map((c) => c.numberLabel);
+
+    this.billboardMgr.update(
+      this.totalElapsed,
+      this.config.scenario,
+      remaining.length,
+      active?.numberLabel ?? '--',
+      this.winnerRecord
+    );
+
+    this.audienceMgr.update(
+      this.paused ? 0 : dt,
+      this.totalElapsed,
+      this.bridgeGen.getTrampolineY(),
+      remainingNumbers,
+      this.rng
+    );
+
     this.cameraMgr.update(
       visualDt,
       this.totalElapsed,
@@ -364,7 +459,6 @@ export class CompetitionManager {
   private stepSimulation(dt: number, emitAudio: boolean): void {
     const comp = this.getActiveCompetitor();
 
-    // Gentle idle animation for waiting queue
     for (let i = 0; i < this.competitors.length; i++) {
       const c = this.competitors[i];
       if (c.state === 'waiting' && c.id !== comp?.id) {
@@ -432,7 +526,6 @@ export class CompetitionManager {
 
       case 'jumping': {
         const nextStep = comp.currentStep + 1;
-        // Parabolic jump arc
         const ease = progress < 0.5
           ? 2 * progress * progress
           : 1 - Math.pow(-2 * progress + 2, 2) / 2;
@@ -441,7 +534,6 @@ export class CompetitionManager {
         this.actorPos.y = Math.sin(progress * Math.PI) * 0.92;
         rig.root.position.copy(this.actorPos);
 
-        // Smoothly face jump direction
         const dx = this.jumpEndPos.x - this.jumpStartPos.x;
         const dz = this.jumpEndPos.z - this.jumpStartPos.z;
         rig.root.rotation.set(0, Math.atan2(dx, dz), 0);
@@ -500,7 +592,7 @@ export class CompetitionManager {
             this.audioMgr.playTrampolineBounce(strength);
           }
           if (this.trampolineHits === 1) {
-            this.setCallout('BOING! NA CAMA ELÁSTICA!', 'suspense');
+            this.setCallout('BOING! FOI PRA TORCIDA!', 'suspense');
           }
         }
 
@@ -511,8 +603,19 @@ export class CompetitionManager {
           (progress >= 1 && this.trampolineHits >= 1) ||
           this.phaseTimer >= this.phaseDuration + 2.5
         ) {
-          comp.state = 'eliminated';
-          this.charMgr.removeRig(comp.id);
+          comp.state = 'audience';
+          const detachedRig = this.charMgr.detachRig(comp.id);
+          if (detachedRig) {
+            const remainingNums = this.getRemainingCompetitors().map(
+              (c) => c.numberLabel
+            );
+            this.audienceMgr.admitFallenCompetitor(
+              detachedRig,
+              comp,
+              remainingNums,
+              this.rng
+            );
+          }
           this.actorPos.set(0, 0, 2.2);
           this.runnerPhase = 'between_delay';
           this.phaseTimer = 0;
@@ -586,7 +689,6 @@ export class CompetitionManager {
   private enterHesitation(comp: CompetitorRecord): void {
     const nextStep = comp.currentStep + 1;
     if (nextStep >= this.config.steps) {
-      // Reached final platform -> walk to finish portal!
       comp.state = 'celebrating';
       this.runnerPhase = 'finishing_walk';
       this.phaseTimer = 0;
@@ -666,17 +768,19 @@ export class CompetitionManager {
     if (tile.isSafe) {
       comp.state = 'landing';
       this.particleMgr.spawnCrystalSparks(this.actorPos, 10, 0x34d399, this.rng);
-      if (emitAudio) this.audioMgr.playGlassTap(true);
+      this.audienceMgr.triggerReaction('cheer', this.actorPos.z, 1.35);
+      if (emitAudio) {
+        this.audioMgr.playGlassTap(true);
+        this.audioMgr.playCrowdCheer();
+      }
 
       if (stepIndex === this.config.steps - 1) {
         this.setCallout('ELE CONSEGUIU!', 'success');
       }
       this.enterHesitation(comp);
     } else if (tile.state === 'shattered') {
-      // Already broken in a previous attempt: fall directly through the gap!
       this.triggerShatterAndFall(comp, emitAudio, true);
     } else {
-      // Fake tile -> progressive cracks then shatter!
       comp.state = 'landing';
       this.runnerPhase = 'cracking';
       this.phaseTimer = 0;
@@ -709,10 +813,12 @@ export class CompetitionManager {
     this.fallDriftX = this.rng.range(-0.85, 0.85);
     this.fallDriftZ = this.rng.range(-0.85, 0.85);
 
+    this.audienceMgr.triggerReaction('shock', this.actorPos.z, 1.85);
     this.setCallout('PLATAFORMA QUEBRADA!', 'danger');
     if (emitAudio) {
       this.audioMgr.playShatter();
       this.audioMgr.playFallWhoosh();
+      this.audioMgr.playCrowdOooh();
     }
   }
 
@@ -727,19 +833,19 @@ export class CompetitionManager {
     this.confettiBurstTimer = 0.05;
 
     this.bridgeGen.setVictoryBoost(true);
+    this.audienceMgr.triggerReaction('cheer', this.actorPos.z, 5.5);
     this.particleMgr.spawnVictoryConfetti(this.actorPos, 65, this.rng);
     this.setCallout('TEMOS UM VENCEDOR!', 'victory');
 
     if (emitAudio) {
       this.audioMgr.playVictoryFanfare();
+      this.audioMgr.playCrowdCheer();
     }
   }
 
   public getSnapshot(): SimulationSnapshot {
     const active = this.getActiveCompetitor();
-    const remainingCount = this.competitors.filter(
-      (c) => c.state !== 'eliminated'
-    ).length;
+    const remainingCount = this.getRemainingCompetitors().length;
     const eliminatedCount = this.competitors.length - remainingCount;
     const currentStep = active ? Math.max(0, active.currentStep + 1) : 0;
     const progressRatio = active
@@ -789,6 +895,8 @@ export class CompetitionManager {
 
   public dispose(): void {
     this.bridgeGen.dispose();
+    this.billboardMgr.dispose();
+    this.audienceMgr.dispose();
     this.platformMgr.dispose();
     this.charMgr.dispose();
     this.physicsMgr.dispose();

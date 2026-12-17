@@ -22,18 +22,64 @@ export type CameraMode =
   | 'victory';
 
 export type ScenarioTheme =
-  | 'cyber_abyss'
-  | 'candy_sky'
-  | 'lava_volcano'
-  | 'neon_arcade'
-  | 'space_galaxy';
+  | 'kpop'
+  | 'natal'
+  | 'papel'
+  | 'fundo_mar'
+  | 'doces'
+  | 'espaco'
+  | 'princesas'
+  | 'dinossauros'
+  | 'cyber_abyss';
 
 export const SCENARIO_LABELS: Record<ScenarioTheme, string> = {
+  kpop: 'K-Pop',
+  natal: 'Natal',
+  papel: 'Animais de Papel',
+  fundo_mar: 'Fundo do Mar',
+  doces: 'Doces',
+  espaco: 'Espaço',
+  princesas: 'Princesas',
+  dinossauros: 'Dinossauros',
   cyber_abyss: 'Abismo Cristalino',
-  candy_sky: 'Mundo Doce',
-  lava_volcano: 'Vulcão de Lava',
-  neon_arcade: 'Cidade Neon',
-  space_galaxy: 'Galáxia Espacial',
+};
+
+export type CharacterModelType =
+  | 'menina_tranca'
+  | 'menino_bone'
+  | 'robozinho'
+  | 'gatinha'
+  | 'ursinho'
+  | 'alienigena'
+  | 'sereia'
+  | 'pirata';
+
+export type CharacterOutfitType =
+  | 'pijama'
+  | 'natal'
+  | 'praia'
+  | 'astronauta'
+  | 'heroi'
+  | 'festa';
+
+export const MODEL_LABELS: Record<CharacterModelType, string> = {
+  menina_tranca: 'Menina de Trança',
+  menino_bone: 'Menino de Boné',
+  robozinho: 'Robôzinho',
+  gatinha: 'Gatinha',
+  ursinho: 'Ursinho',
+  alienigena: 'Alienígena',
+  sereia: 'Sereia',
+  pirata: 'Pirata',
+};
+
+export const OUTFIT_LABELS: Record<CharacterOutfitType, string> = {
+  pijama: 'Pijama',
+  natal: 'Fantasia de Natal',
+  praia: 'Roupa de Praia',
+  astronauta: 'Uniforme de Astronauta',
+  heroi: 'Capa de Herói',
+  festa: 'Vestido de Festa',
 };
 
 export type PlatformImageMode = 'per_tile' | 'per_pair';
@@ -47,6 +93,7 @@ export type CompetitorState =
   | 'falling'
   | 'celebrating'
   | 'eliminated'
+  | 'audience'
   | 'winner';
 
 export type TileSide = 'left' | 'right';
@@ -74,6 +121,8 @@ export interface CompetitorRecord {
   numberLabel: string;
   colorHex: string;
   accentHex: string;
+  model: CharacterModelType;
+  outfit: CharacterOutfitType;
   personality: AIPersonality;
   aiParams: AIParams;
   state: CompetitorState;
@@ -162,7 +211,7 @@ export const DEFAULT_CONFIG: SimulationConfig = {
   channelName: 'SUPER PONTE KIDS',
   enableIntro: true,
   enableEnding: true,
-  scenario: 'cyber_abyss',
+  scenario: 'kpop',
   platformImages: [],
   platformImageMode: 'per_pair',
 };

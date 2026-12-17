@@ -40,11 +40,15 @@ const INTELLIGENCE_MODES: { id: IntelligenceMode; label: string }[] = [
 ];
 
 const SCENARIO_OPTIONS: { id: ScenarioTheme; swatch: string }[] = [
+  { id: 'kpop', swatch: 'from-fuchsia-900 to-pink-400' },
+  { id: 'natal', swatch: 'from-sky-900 to-red-500' },
+  { id: 'papel', swatch: 'from-amber-200 to-emerald-500' },
+  { id: 'fundo_mar', swatch: 'from-cyan-900 to-cyan-400' },
+  { id: 'doces', swatch: 'from-pink-400 to-emerald-300' },
+  { id: 'espaco', swatch: 'from-slate-950 to-indigo-400' },
+  { id: 'princesas', swatch: 'from-purple-400 to-fuchsia-400' },
+  { id: 'dinossauros', swatch: 'from-green-900 to-lime-400' },
   { id: 'cyber_abyss', swatch: 'from-slate-900 to-sky-500' },
-  { id: 'candy_sky', swatch: 'from-sky-300 to-pink-400' },
-  { id: 'lava_volcano', swatch: 'from-stone-900 to-orange-500' },
-  { id: 'neon_arcade', swatch: 'from-indigo-950 to-fuchsia-500' },
-  { id: 'space_galaxy', swatch: 'from-slate-950 to-indigo-400' },
 ];
 
 async function resizeImageFileToDataUrl(file: File): Promise<string> {

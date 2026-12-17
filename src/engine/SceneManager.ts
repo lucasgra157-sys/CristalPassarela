@@ -110,7 +110,63 @@ export class SceneManager {
 
   public applyScenarioTheme(theme: ScenarioTheme): void {
     switch (theme) {
-      case 'candy_sky': {
+      case 'kpop': {
+        this.scene.background = new THREE.Color(0x1b0729);
+        this.scene.fog = new THREE.FogExp2(0x230a38, 0.0054);
+        this.hemiLight.color.setHex(0xf9a8d4);
+        this.hemiLight.groundColor.setHex(0x3b0764);
+        this.hemiLight.intensity = 0.72;
+        this.keyLight.color.setHex(0xfff1f2);
+        this.keyLight.intensity = 1.25;
+        this.rimLight.color.setHex(0xf472b6);
+        this.rimLight.intensity = 0.85;
+        this.scene.environmentIntensity = 0.36;
+        this.renderer.toneMappingExposure = 0.90;
+        break;
+      }
+      case 'natal': {
+        this.scene.background = new THREE.Color(0x0c1b33);
+        this.scene.fog = new THREE.FogExp2(0x102544, 0.0052);
+        this.hemiLight.color.setHex(0xe0f2fe);
+        this.hemiLight.groundColor.setHex(0x0f2942);
+        this.hemiLight.intensity = 0.76;
+        this.keyLight.color.setHex(0xfffbeb);
+        this.keyLight.intensity = 1.25;
+        this.rimLight.color.setHex(0x38bdf8);
+        this.rimLight.intensity = 0.78;
+        this.scene.environmentIntensity = 0.38;
+        this.renderer.toneMappingExposure = 0.90;
+        break;
+      }
+      case 'papel': {
+        this.scene.background = new THREE.Color(0xbfe8f9);
+        this.scene.fog = new THREE.FogExp2(0xdcf2fc, 0.0042);
+        this.hemiLight.color.setHex(0xffffff);
+        this.hemiLight.groundColor.setHex(0xfde68a);
+        this.hemiLight.intensity = 0.86;
+        this.keyLight.color.setHex(0xfffbeb);
+        this.keyLight.intensity = 1.15;
+        this.rimLight.color.setHex(0x34d399);
+        this.rimLight.intensity = 0.58;
+        this.scene.environmentIntensity = 0.32;
+        this.renderer.toneMappingExposure = 0.86;
+        break;
+      }
+      case 'fundo_mar': {
+        this.scene.background = new THREE.Color(0x052c49);
+        this.scene.fog = new THREE.FogExp2(0x073b5f, 0.0058);
+        this.hemiLight.color.setHex(0x67e8f9);
+        this.hemiLight.groundColor.setHex(0x083344);
+        this.hemiLight.intensity = 0.75;
+        this.keyLight.color.setHex(0xe0f2fe);
+        this.keyLight.intensity = 1.22;
+        this.rimLight.color.setHex(0x22d3ee);
+        this.rimLight.intensity = 0.80;
+        this.scene.environmentIntensity = 0.38;
+        this.renderer.toneMappingExposure = 0.90;
+        break;
+      }
+      case 'doces': {
         this.scene.background = new THREE.Color(0x7dd3fc);
         this.scene.fog = new THREE.FogExp2(0xbae6fd, 0.0046);
         this.hemiLight.color.setHex(0xffffff);
@@ -124,46 +180,46 @@ export class SceneManager {
         this.renderer.toneMappingExposure = 0.88;
         break;
       }
-      case 'lava_volcano': {
-        this.scene.background = new THREE.Color(0x1a0805);
-        this.scene.fog = new THREE.FogExp2(0x280c06, 0.0068);
-        this.hemiLight.color.setHex(0xfdba74);
-        this.hemiLight.groundColor.setHex(0x991b1b);
-        this.hemiLight.intensity = 0.68;
-        this.keyLight.color.setHex(0xffedd5);
-        this.keyLight.intensity = 1.28;
-        this.rimLight.color.setHex(0xf97316);
-        this.rimLight.intensity = 0.85;
-        this.scene.environmentIntensity = 0.36;
-        this.renderer.toneMappingExposure = 0.92;
-        break;
-      }
-      case 'neon_arcade': {
-        this.scene.background = new THREE.Color(0x0c061d);
-        this.scene.fog = new THREE.FogExp2(0x13092b, 0.0062);
-        this.hemiLight.color.setHex(0xe879f9);
-        this.hemiLight.groundColor.setHex(0x1e1b4b);
-        this.hemiLight.intensity = 0.66;
-        this.keyLight.color.setHex(0xf5f3ff);
-        this.keyLight.intensity = 1.25;
-        this.rimLight.color.setHex(0x22d3ee);
-        this.rimLight.intensity = 0.85;
-        this.scene.environmentIntensity = 0.38;
-        this.renderer.toneMappingExposure = 0.92;
-        break;
-      }
-      case 'space_galaxy': {
+      case 'espaco': {
         this.scene.background = new THREE.Color(0x030712);
         this.scene.fog = new THREE.FogExp2(0x050a18, 0.0042);
         this.hemiLight.color.setHex(0xa5b4fc);
         this.hemiLight.groundColor.setHex(0x0f172a);
-        this.hemiLight.intensity = 0.62;
+        this.hemiLight.intensity = 0.64;
         this.keyLight.color.setHex(0xf8fafc);
         this.keyLight.intensity = 1.32;
         this.rimLight.color.setHex(0x818cf8);
         this.rimLight.intensity = 0.78;
-        this.scene.environmentIntensity = 0.4;
+        this.scene.environmentIntensity = 0.40;
         this.renderer.toneMappingExposure = 0.92;
+        break;
+      }
+      case 'princesas': {
+        this.scene.background = new THREE.Color(0x3b1d5e);
+        this.scene.fog = new THREE.FogExp2(0x4c2473, 0.0048);
+        this.hemiLight.color.setHex(0xf5d0fe);
+        this.hemiLight.groundColor.setHex(0x581c87);
+        this.hemiLight.intensity = 0.78;
+        this.keyLight.color.setHex(0xfff7ed);
+        this.keyLight.intensity = 1.22;
+        this.rimLight.color.setHex(0xe879f9);
+        this.rimLight.intensity = 0.72;
+        this.scene.environmentIntensity = 0.36;
+        this.renderer.toneMappingExposure = 0.89;
+        break;
+      }
+      case 'dinossauros': {
+        this.scene.background = new THREE.Color(0x163826);
+        this.scene.fog = new THREE.FogExp2(0x1b4730, 0.0052);
+        this.hemiLight.color.setHex(0xfde68a);
+        this.hemiLight.groundColor.setHex(0x14532d);
+        this.hemiLight.intensity = 0.78;
+        this.keyLight.color.setHex(0xffedd5);
+        this.keyLight.intensity = 1.28;
+        this.rimLight.color.setHex(0x4ade80);
+        this.rimLight.intensity = 0.70;
+        this.scene.environmentIntensity = 0.35;
+        this.renderer.toneMappingExposure = 0.90;
         break;
       }
       case 'cyber_abyss':

@@ -228,6 +228,54 @@ export class AudioManager {
     thump.stop(now + 0.2);
   }
 
+  public playCrowdCheer(): void {
+    if (!this.canPlay() || !this.noiseBuffer) return;
+    const ctx = this.ctx!;
+    const now = ctx.currentTime;
+
+    // Bright cheering kids crowd swell
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1100, now);
+    filter.frequency.exponentialRampToValueAtTime(1750, now + 0.35);
+    filter.Q.setValueAtTime(1.6, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.01, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.sfxGain!);
+    src.start(now);
+    src.stop(now + 0.58);
+  }
+
+  public playCrowdOooh(): void {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx!;
+    const now = ctx.currentTime;
+
+    // Harmonized "Oooh!" descending crowd gasp
+    [392, 493.88].forEach((freq) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.58);
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.12, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.64);
+      osc.connect(gain);
+      gain.connect(this.sfxGain!);
+      osc.start(now);
+      osc.stop(now + 0.66);
+    });
+  }
+
   public updateSuspenseMusic(dt: number, inSuspense: boolean): void {
     if (!inSuspense || !this.canPlay()) {
       this.suspenseTimer = 0;

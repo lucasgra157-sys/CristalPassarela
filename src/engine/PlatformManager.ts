@@ -22,38 +22,86 @@ export interface PlatformTile {
   depth: number;
 }
 
-const SCENARIO_FRAME_COLORS: Record<
-  ScenarioTheme,
-  { left: number; right: number; leftEmissive: number; rightEmissive: number }
-> = {
-  cyber_abyss: {
+interface ScenarioGlassTheme {
+  glassColor: number;
+  attenuationColor: number;
+  left: number;
+  right: number;
+  leftEmissive: number;
+  rightEmissive: number;
+}
+
+const SCENARIO_CRYSTAL_THEMES: Record<ScenarioTheme, ScenarioGlassTheme> = {
+  kpop: {
+    glassColor: 0xfbcfe8,
+    attenuationColor: 0xf472b6,
+    left: 0xf472b6,
+    right: 0xc084fc,
+    leftEmissive: 0xdb2777,
+    rightEmissive: 0x9333ea,
+  },
+  natal: {
+    glassColor: 0xe0f2fe,
+    attenuationColor: 0x38bdf8,
+    left: 0x7dd3fc,
+    right: 0xef4444,
+    leftEmissive: 0x0284c7,
+    rightEmissive: 0xb91c1c,
+  },
+  papel: {
+    glassColor: 0xd1fae5,
+    attenuationColor: 0x34d399,
+    left: 0x34d399,
+    right: 0xfbbf24,
+    leftEmissive: 0x059669,
+    rightEmissive: 0xd97706,
+  },
+  fundo_mar: {
+    glassColor: 0xa5f3fc,
+    attenuationColor: 0x06b6d4,
     left: 0x22d3ee,
     right: 0x38bdf8,
-    leftEmissive: 0x06b6d4,
+    leftEmissive: 0x0891b2,
     rightEmissive: 0x0284c7,
   },
-  candy_sky: {
+  doces: {
+    glassColor: 0xfce7f3,
+    attenuationColor: 0xf472b6,
     left: 0xf472b6,
-    right: 0x38bdf8,
+    right: 0x34d399,
     leftEmissive: 0xdb2777,
-    rightEmissive: 0x0284c7,
+    rightEmissive: 0x059669,
   },
-  lava_volcano: {
-    left: 0xf97316,
-    right: 0xfacc15,
-    leftEmissive: 0xea580c,
-    rightEmissive: 0xca8a04,
-  },
-  neon_arcade: {
-    left: 0xe879f9,
-    right: 0x22d3ee,
-    leftEmissive: 0xc026d3,
-    rightEmissive: 0x0891b2,
-  },
-  space_galaxy: {
+  espaco: {
+    glassColor: 0xc7d2fe,
+    attenuationColor: 0x6366f1,
     left: 0x818cf8,
     right: 0x38bdf8,
     leftEmissive: 0x4f46e5,
+    rightEmissive: 0x0284c7,
+  },
+  princesas: {
+    glassColor: 0xf5d0fe,
+    attenuationColor: 0xe879f9,
+    left: 0xe879f9,
+    right: 0xfbbf24,
+    leftEmissive: 0xc026d3,
+    rightEmissive: 0xd97706,
+  },
+  dinossauros: {
+    glassColor: 0xdcfce7,
+    attenuationColor: 0x22c55e,
+    left: 0x4ade80,
+    right: 0xf59e0b,
+    leftEmissive: 0x16a34a,
+    rightEmissive: 0xd97706,
+  },
+  cyber_abyss: {
+    glassColor: 0xcfe8ff,
+    attenuationColor: 0x38bdf8,
+    left: 0x22d3ee,
+    right: 0x38bdf8,
+    leftEmissive: 0x06b6d4,
     rightEmissive: 0x0284c7,
   },
 };
@@ -187,12 +235,13 @@ export class PlatformManager {
     this.clearTiles();
 
     const customTextures = this.syncCustomTextures(config.platformImages ?? []);
-    const frameColors = SCENARIO_FRAME_COLORS[config.scenario ?? 'cyber_abyss'];
+    const crystalTheme =
+      SCENARIO_CRYSTAL_THEMES[config.scenario ?? 'kpop'] ??
+      SCENARIO_CRYSTAL_THEMES.kpop;
     const tileWidth = Math.max(1.5, config.bridgeWidth * 0.38);
     const tileDepth = Math.max(1.6, Math.min(config.stepDistance * 0.68, 2.75));
     const laneOffset = config.bridgeWidth * 0.265;
 
-    // Beveled crystal slab geometry
     const slabGeo = this.createBeveledSlabGeometry(tileWidth, tileDepth, 0.16);
     const frameGeo = this.createFrameGeometry(tileWidth + 0.08, tileDepth + 0.08, 0.14);
     const imgGeo = new THREE.PlaneGeometry(tileWidth * 0.86, tileDepth * 0.86);
@@ -216,7 +265,7 @@ export class PlatformManager {
         imgGeo,
         crackGeo,
         cueGeo,
-        frameColors,
+        crystalTheme,
         this.resolveTileImageTexture(customTextures, step, 'left', config.platformImageMode)
       );
 
@@ -233,7 +282,7 @@ export class PlatformManager {
         imgGeo,
         crackGeo,
         cueGeo,
-        frameColors,
+        crystalTheme,
         this.resolveTileImageTexture(customTextures, step, 'right', config.platformImageMode)
       );
 
@@ -260,24 +309,24 @@ export class PlatformManager {
     imgGeo: THREE.BufferGeometry,
     crackGeo: THREE.BufferGeometry,
     cueGeo: THREE.BufferGeometry,
-    frameColors: { left: number; right: number; leftEmissive: number; rightEmissive: number },
+    crystalTheme: ScenarioGlassTheme,
     customTexture: THREE.Texture | null
   ): PlatformTile {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
 
-    // 1. Optical Crystal Glass Slab
+    // 1. Theme-colored Optical Crystal Glass Slab (Rosa K-Pop, Gelo Azul Natal, etc.)
     const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xcfe8ff,
+      color: crystalTheme.glassColor,
       metalness: 0.0,
       roughness: 0.14,
       transmission: this.isSoftwareGl ? 0 : 0.65,
       transparent: true,
-      opacity: this.isSoftwareGl ? 0.38 : 1.0,
+      opacity: this.isSoftwareGl ? 0.44 : 1.0,
       ior: 1.48,
-      thickness: 0.4,
-      attenuationColor: new THREE.Color(0x38bdf8),
-      attenuationDistance: 2.8,
+      thickness: 0.42,
+      attenuationColor: new THREE.Color(crystalTheme.attenuationColor),
+      attenuationDistance: 2.2,
       clearcoat: 0.3,
       clearcoatRoughness: 0.18,
       envMapIntensity: 0.45,
@@ -289,9 +338,9 @@ export class PlatformManager {
 
     // 2. Luminous Scenario-Themed Edge Frame
     const frameMat = new THREE.MeshStandardMaterial({
-      color: side === 'left' ? frameColors.left : frameColors.right,
-      emissive: side === 'left' ? frameColors.leftEmissive : frameColors.rightEmissive,
-      emissiveIntensity: 0.55,
+      color: side === 'left' ? crystalTheme.left : crystalTheme.right,
+      emissive: side === 'left' ? crystalTheme.leftEmissive : crystalTheme.rightEmissive,
+      emissiveIntensity: 0.52,
       metalness: 0.65,
       roughness: 0.25,
     });
@@ -299,7 +348,7 @@ export class PlatformManager {
     frameMesh.position.y = -0.1;
     group.add(frameMesh);
 
-    // 3. Underneath Metallic Mounting Brackets (4 corners)
+    // 3. Underneath Metallic Mounting Brackets
     if (this.sharedBracketGeo && this.sharedBracketMat) {
       const bx = width * 0.42;
       const bz = depth * 0.4;
@@ -315,7 +364,7 @@ export class PlatformManager {
       });
     }
 
-    // 4. Custom Uploaded Image Inlay (if provided)
+    // 4. Custom Uploaded Image Inlay
     const imageMat = new THREE.MeshBasicMaterial({
       map: customTexture,
       transparent: true,
@@ -331,7 +380,7 @@ export class PlatformManager {
     imageMesh.visible = Boolean(customTexture);
     group.add(imageMesh);
 
-    // 5. Subtle visual cue badge (inlaid corner marking, hidden if custom image fills tile)
+    // 5. Subtle visual cue badge
     const cueMat = new THREE.MeshBasicMaterial({
       map: side === 'left' ? this.labelTextures.left : this.labelTextures.right,
       transparent: true,
@@ -427,39 +476,27 @@ export class PlatformManager {
     tile.imageMesh.visible = false;
     tile.cueMesh.visible = false;
     tile.crackOverlay.visible = false;
-    // Leave broken frame dimmed so spectators clearly see the shattered gap
     const frameMat = tile.frameMesh.material as THREE.MeshStandardMaterial;
     frameMat.color.setHex(0x334155);
     frameMat.emissive.setHex(0x991b1b);
     frameMat.emissiveIntensity = 0.45;
   }
 
-  public resetAllTilesForNewAttempt(): void {
-    // Broken tiles stay broken (or can be marked) -> Wait: in Crystal Bridge,
-    // broken glass stays missing or shattered! Wait: does the prompt say broken platforms remain broken?
-    // Let's check: "O sistema registra que a esquerda já foi testada... Se um competidor conseguir atravessar uma etapa, aquela informação fica registrada permanentemente."
-    // Leaving shattered glass missing (gap) makes it visually crystal clear which tiles were already broken in earlier attempts, AND intact tiles remain intact!
-    // If a new round begins (after winner or manual reset), generateCourse() rebuilds all intact tiles.
-  }
-
   public update(dt: number, elapsed: number): void {
     for (let i = 0; i < this.tiles.length; i++) {
       const pair = this.tiles[i];
       for (const tile of [pair.left, pair.right]) {
-        // Subtle floating crystal oscillation
         const ambientBob =
           tile.state === 'shattered'
             ? 0
             : Math.sin(elapsed * 1.4 + i * 0.55 + (tile.side === 'left' ? 0 : 1.1)) * 0.01;
 
-        // Spring bounce from footstep impact
         const k = 160;
         const d = 14;
         const force = -k * tile.bounceY - d * tile.bounceVel;
         tile.bounceVel += force * dt;
         tile.bounceY += tile.bounceVel * dt;
 
-        // Subtle tremor if cracking
         let jitterX = 0;
         let jitterZ = 0;
         if (tile.state === 'cracking') {

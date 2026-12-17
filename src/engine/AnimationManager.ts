@@ -162,4 +162,45 @@ export class AnimationManager {
     rig.rightLegPivot.rotation.set(-Math.sin(elapsed * 6.2) * 0.25, 0, 0);
     rig.shadowPlane.visible = hop < 0.08;
   }
+
+  public applyAudienceWatch(rig: CharacterRig, elapsed: number, phaseOffset: number): void {
+    const t = elapsed + phaseOffset;
+    const bounce = Math.abs(Math.sin(t * 2.8)) * 0.06;
+    rig.bodyPivot.position.y = bounce;
+    rig.bodyPivot.rotation.set(0, Math.sin(t * 1.4) * 0.08, 0);
+    rig.headPivot.rotation.set(-0.22, Math.sin(t * 1.6) * 0.14, 0);
+    rig.leftLegPivot.rotation.set(0, 0, 0);
+    rig.rightLegPivot.rotation.set(0, 0, 0);
+    rig.leftArmPivot.rotation.set(-0.25, 0, 0.18 + Math.sin(t * 2.2) * 0.08);
+    // Hold cheering sign gently waving upward
+    rig.rightArmPivot.rotation.set(-1.55 + Math.sin(t * 3.8) * 0.18, 0, -0.15);
+    rig.shadowPlane.visible = true;
+  }
+
+  public applyAudienceCheer(rig: CharacterRig, elapsed: number, phaseOffset: number): void {
+    const t = elapsed * 1.8 + phaseOffset;
+    const hop = Math.abs(Math.sin(t * 5.2)) * 0.34;
+    const wave = Math.sin(t * 8.5) * 0.35;
+    rig.bodyPivot.position.y = hop;
+    rig.bodyPivot.rotation.set(0, Math.sin(t * 2.2) * 0.2, 0);
+    rig.headPivot.rotation.set(-0.25, Math.sin(t * 4) * 0.16, 0);
+    rig.leftArmPivot.rotation.set(-2.5 + wave, 0, 0.4);
+    rig.rightArmPivot.rotation.set(-2.3 - wave * 0.6, 0, -0.32);
+    rig.leftLegPivot.rotation.set(Math.sin(t * 5.2) * 0.22, 0, 0);
+    rig.rightLegPivot.rotation.set(-Math.sin(t * 5.2) * 0.22, 0, 0);
+    rig.shadowPlane.visible = hop < 0.08;
+  }
+
+  public applyAudienceShock(rig: CharacterRig, elapsed: number, phaseOffset: number): void {
+    const t = elapsed + phaseOffset;
+    const gasp = Math.abs(Math.sin(t * 9)) * 0.05;
+    rig.bodyPivot.position.y = gasp;
+    rig.bodyPivot.rotation.set(-0.18, Math.sin(t * 14) * 0.06, 0);
+    rig.headPivot.rotation.set(-0.35, Math.sin(t * 16) * 0.22, 0);
+    rig.leftArmPivot.rotation.set(-2.45, 0, -0.32);
+    rig.rightArmPivot.rotation.set(-2.45, 0, 0.32);
+    rig.leftLegPivot.rotation.set(0.15, 0, 0);
+    rig.rightLegPivot.rotation.set(-0.12, 0, 0);
+    rig.shadowPlane.visible = true;
+  }
 }

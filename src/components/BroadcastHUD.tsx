@@ -57,6 +57,7 @@ const STATE_LABEL: Record<CompetitorRecord['state'], string> = {
   falling: 'Caindo',
   celebrating: 'Final',
   eliminated: 'Eliminado',
+  audience: 'Na plateia',
   winner: 'Vencedor',
 };
 
@@ -218,7 +219,8 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
           <div className="hud-scroll flex-1 overflow-y-auto px-2 py-1.5 space-y-1">
             {snapshot.competitors.map((comp) => {
               const isActive = comp.id === snapshot.activeCompetitorId;
-              const isEliminated = comp.state === 'eliminated';
+              const isEliminated =
+                comp.state === 'eliminated' || comp.state === 'audience';
               const isWinner = comp.state === 'winner';
               return (
                 <div
